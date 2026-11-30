@@ -313,8 +313,13 @@
       return true;
     },
 
+    // The admin's own browsers are skipped (set when the admin signs in)
+    skip: (() => {
+      try { return localStorage.getItem("directory_dont_count") === "1"; } catch { return false; }
+    })(),
+
     record(kind, businessId) {
-      if (!this.db) return;
+      if (!this.db || this.skip) return;
       this.queue.push({ kind, business_id: businessId || null, visitor: this.visitor() });
       // Taps send right away (the visitor may be leaving); views are batched
       if (kind === "view") {
@@ -332,7 +337,7 @@
     },
 
     watch(cards) {
-      if (!this.db || !("IntersectionObserver" in window)) return;
+      if (!this.db || this.skip || !("IntersectionObserver" in window)) return;
       if (!this.observer) {
         this.observer = new IntersectionObserver((entries) => {
           for (const entry of entries) {

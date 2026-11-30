@@ -102,6 +102,10 @@
 
     const { data: adminFlag } = await db.rpc("is_admin");
     isAdmin = adminFlag === true;
+    // Stop counting the admin's own browsing in the visitor stats (this browser)
+    if (isAdmin) {
+      try { localStorage.setItem("directory_dont_count", "1"); } catch { /* storage blocked */ }
+    }
     await loadListings();
 
     const mine = myListings();
