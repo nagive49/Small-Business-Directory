@@ -85,6 +85,14 @@
         <p class="muted small">"Seen" counts each person once a day when the listing appears on their screen. No personal information is collected.</p>
       </div>
 
+      <div id="sponsor-section" class="panel" hidden>
+        <h2>Sponsor banner</h2>
+        <p class="muted">Shown near the top of the directory until the end date. If more than one sponsor is current, they take turns.</p>
+        <div id="sponsor-list" class="biz-list"></div>
+        <p id="sponsor-empty" class="muted" hidden>No sponsors yet.</p>
+        <button id="new-sponsor" class="btn btn-primary" type="button">+ Add a sponsor</button>
+      </div>
+
       <div id="admin-section" class="panel" hidden>
         <h2>Admin: all listings</h2>
         <div class="tabs" role="tablist">
@@ -95,6 +103,40 @@
         <div id="admin-list" class="biz-list"></div>
         <p id="admin-empty" class="muted" hidden>Nothing here.</p>
       </div>
+    </section>
+
+    <!-- Sponsor editor -->
+    <section id="sponsor-editor" class="panel" hidden>
+      <h2 id="sponsor-editor-title">Add a sponsor</h2>
+      <form id="sponsor-form" class="stack" novalidate>
+        <div class="sponsor-logo-edit">
+          <div class="sponsor-logo sponsor-logo-lg" id="sponsor-logo-preview"></div>
+          <label class="btn btn-outline">Choose logo
+            <input id="sponsor-logo-file" type="file" accept="image/*" hidden>
+          </label>
+          <button type="button" id="sponsor-logo-remove" class="link-button">Remove logo</button>
+        </div>
+        <label>Sponsor name *
+          <input name="name" required maxlength="120" placeholder="e.g. Goshen Hometown Bank">
+        </label>
+        <label>Short message <span class="muted">(one line)</span>
+          <input name="message" maxlength="140" placeholder="Proud to support Elkhart County small businesses">
+        </label>
+        <label>Link <span class="muted">(their website or Facebook page)</span>
+          <input name="link" type="url" inputmode="url" placeholder="https://…">
+        </label>
+        <label for="sponsor-until">Show until *</label>
+        <div class="featured-row">
+          <input id="sponsor-until" name="show_until" type="date" required>
+          <button type="button" id="sponsor-month" class="btn btn-outline">+1 month</button>
+        </div>
+        <p id="sponsor-error" class="error-text" role="alert" hidden></p>
+        <div class="form-actions">
+          <button id="sponsor-save" class="btn btn-primary" type="submit">Save</button>
+          <button id="sponsor-cancel" class="btn btn-outline" type="button">Cancel</button>
+          <button id="sponsor-delete" class="btn btn-danger" type="button" hidden>Delete sponsor</button>
+        </div>
+      </form>
     </section>
 
     <!-- Editor -->

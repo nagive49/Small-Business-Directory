@@ -16,9 +16,14 @@
   let editing = null;      // listing being edited (null = new)
   let photos = {};         // { logo: {file, url} | {url}, cover: ... }
   let statsById = {};      // last-30-day numbers per listing
+  let sponsors = [];       // admin only
+  let sponsorStats = {};
+  let editingSponsor = null;
+  let sponsorLogo = { url: "" };
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }
+  function hideEditors() { show("editor", false); show("sponsor-editor", false); }
 
   function notify(msg, kind = "ok") {
     const s = $("status");
@@ -91,7 +96,7 @@
   }
 
   async function render() {
-    show("signin", false); show("check-email", false); show("dashboard", false); show("editor", false);
+    show("signin", false); show("check-email", false); show("dashboard", false); hideEditors();
     if (!user) {
       show("whoami", false);
       show("signin");
@@ -251,7 +256,7 @@
   }
 
   function showDashboard() {
-    show("editor", false);
+    hideEditors();
     show("dashboard");
     const mine = myListings();
     $("mine-list").replaceChildren(...mine.map((b) => listingRow(b, true)));
@@ -262,8 +267,10 @@
 
     show("admin-section", isAdmin);
     show("stats-section", isAdmin);
+    show("sponsor-section", isAdmin);
     if (isAdmin) {
       loadSiteStats();
+      loadSponsors();
       const pending = all.filter((b) => b.status === "pending").length;
       $("pending-count").textContent = pending ? `(${pending})` : "";
       for (const tab of document.querySelectorAll("[data-filter]")) {
@@ -320,6 +327,7 @@
     updatePreviews();
 
     show("dashboard", false);
+    show("sponsor-editor", false);
     show("editor");
     $("editor").scrollIntoView({ block: "start" });
   }
@@ -374,6 +382,14 @@
     const blob = await new Promise((r) => canvas.toBlob(r, type, 0.85));
     if (!blob) throw new Error("That photo couldn't be processed. Try a different one.");
     return { blob, ext: png ? "png" : "jpg", type };
+  }
+
+  async function uploadImage(file, maxW, maxH, label) {
+    const { blob, ext, type } = await resizeImage(file, maxW, maxH);
+    const path = `${user.id}/${Date.now()}-${label}.${ext}`;
+    const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: type, upsert: false });
+    if (error) throw new Error("Photo upload failed: " + friendlyError(error));
+    return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
   async function uploadPhoto(kind) {
@@ -469,6 +485,129 @@
     input.value = toDateInput(next);
   }
 
+  // ---------- Sponsor banner (admin) ----------
+  async function loadSponsors() {
+    const [list, st] = await Promise.all([
+      db.from("sponsors").select("*").order("show_until", { ascending: false }),
+      db.rpc("sponsor_stats", { n_days: 30 }),
+    ]);
+    if (list.error) return notify("Couldn't load sponsors: " + friendlyError(list.error), "error");
+    sponsors = list.data || [];
+    sponsorStats = {};
+    if (!st.error) for (const r of st.data || []) sponsorStats[r.sponsor_id] = r;
+    renderSponsors();
+  }
+
+  function renderSponsors() {
+    const now = new Date();
+    const rows = sponsors.map((sp) => {
+      const row = el("div", { className: "biz-row" });
+      const logo = el("div", { className: "biz-avatar" });
+      if (sp.logo_url) logo.append(el("img", { src: sp.logo_url, alt: "" }));
+      else logo.textContent = initials(sp.name);
+
+      const text = el("div", { className: "biz-text" });
+      text.append(el("strong", {}, sp.name));
+      if (sp.message) text.append(el("span", { className: "muted" }, sp.message));
+
+      const current = sp.show_until && new Date(sp.show_until) > now;
+      const pill = el("span", { className: "pill " + (current ? "pill-approved" : "pill-hidden") },
+        current ? "Showing until " + fmtDate(sp.show_until) : (sp.show_until ? "Ended " + fmtDate(sp.show_until) : "Not scheduled"));
+      const edit = el("button", { type: "button", className: "btn btn-outline" }, "Edit");
+      edit.addEventListener("click", () => openSponsorEditor(sp));
+      row.append(logo, text, pill, edit);
+
+      const r = sponsorStats[sp.id];
+      if (r) row.append(el("p", { className: "biz-stats" },
+        `Last 30 days: ${plural(Number(r.views), "person saw it", "people saw it")} · ${plural(Number(r.clicks), "tap", "taps")}`));
+      return row;
+    });
+    $("sponsor-list").replaceChildren(...rows);
+    show("sponsor-empty", !rows.length);
+  }
+
+  function updateSponsorLogo() {
+    const box = $("sponsor-logo-preview");
+    box.replaceChildren();
+    if (sponsorLogo.url) box.append(el("img", { src: sponsorLogo.url, alt: "" }));
+    else box.textContent = initials($("sponsor-form").elements.name.value || "?");
+    show("sponsor-logo-remove", !!sponsorLogo.url);
+  }
+
+  function openSponsorEditor(sp) {
+    editingSponsor = sp;
+    sponsorLogo = { url: (sp && sp.logo_url) || "" };
+    const f = $("sponsor-form");
+    f.reset();
+    f.elements.name.value = (sp && sp.name) || "";
+    f.elements.message.value = (sp && sp.message) || "";
+    f.elements.link.value = (sp && sp.link) || "";
+    f.elements.show_until.value = sp && sp.show_until ? toDateInput(new Date(sp.show_until)) : "";
+    if (!sp) sponsorMonth();
+    $("sponsor-editor-title").textContent = sp ? "Edit " + sp.name : "Add a sponsor";
+    show("sponsor-delete", !!sp);
+    show("sponsor-error", false);
+    updateSponsorLogo();
+    notify("");
+    show("dashboard", false);
+    show("editor", false);
+    show("sponsor-editor");
+    $("sponsor-editor").scrollIntoView({ block: "start" });
+  }
+
+  function sponsorMonth() {
+    const input = $("sponsor-form").elements.show_until;
+    const today = new Date();
+    const current = input.value ? new Date(input.value + "T12:00:00") : null;
+    const next = new Date(current && current > today ? current : today);
+    next.setMonth(next.getMonth() + 1);
+    input.value = toDateInput(next);
+  }
+
+  async function saveSponsor(e) {
+    e.preventDefault();
+    const f = $("sponsor-form");
+    const errBox = $("sponsor-error");
+    show("sponsor-error", false);
+    const row = {
+      name: f.elements.name.value.trim(),
+      message: f.elements.message.value.trim() || null,
+      link: cleanUrl(f.elements.link.value) || null,
+      show_until: f.elements.show_until.value ? new Date(f.elements.show_until.value + "T23:59:59").toISOString() : null,
+    };
+    if (!row.name || !row.show_until) {
+      errBox.textContent = "Please fill in the sponsor name and the date to show until.";
+      return show("sponsor-error");
+    }
+    const btn = $("sponsor-save");
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    try {
+      row.logo_url = sponsorLogo.file ? await uploadImage(sponsorLogo.file, 400, 400, "sponsor") : (sponsorLogo.url || null);
+      row.updated_at = new Date().toISOString();
+      const { error } = editingSponsor
+        ? await db.from("sponsors").update(row).eq("id", editingSponsor.id)
+        : await db.from("sponsors").insert(row);
+      if (error) throw error;
+      showDashboard();
+      notify(`Saved. The ${row.name} banner shows on the directory until ${fmtDate(row.show_until)}.`);
+    } catch (err) {
+      errBox.textContent = friendlyError(err);
+      show("sponsor-error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save";
+    }
+  }
+
+  async function deleteSponsor() {
+    if (!editingSponsor || !confirm(`Delete the sponsor "${editingSponsor.name}"? Its stats are deleted too.`)) return;
+    const { error } = await db.from("sponsors").delete().eq("id", editingSponsor.id);
+    if (error) return notify("Couldn't delete: " + friendlyError(error), "error");
+    showDashboard();
+    notify(`${editingSponsor.name} was removed.`);
+  }
+
   // ---------- Events ----------
   function bindEvents() {
     $("signin-form").addEventListener("submit", sendLink);
@@ -487,6 +626,20 @@
     $("feature-month").addEventListener("click", featureOneMonth);
     $("feature-clear").addEventListener("click", () => { $("editor-form").elements.featured_until.value = ""; });
     $("stats-days").addEventListener("change", loadSiteStats);
+    $("new-sponsor").addEventListener("click", () => openSponsorEditor(null));
+    $("sponsor-form").addEventListener("submit", saveSponsor);
+    $("sponsor-cancel").addEventListener("click", showDashboard);
+    $("sponsor-delete").addEventListener("click", deleteSponsor);
+    $("sponsor-month").addEventListener("click", sponsorMonth);
+    $("sponsor-form").elements.name.addEventListener("input", updateSponsorLogo);
+    $("sponsor-logo-remove").addEventListener("click", () => { sponsorLogo = { url: "" }; updateSponsorLogo(); });
+    $("sponsor-logo-file").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      sponsorLogo = { file, url: URL.createObjectURL(file) };
+      updateSponsorLogo();
+    });
     for (const tab of document.querySelectorAll("[data-filter]")) {
       tab.addEventListener("click", () => { adminFilter = tab.dataset.filter; showDashboard(); });
     }

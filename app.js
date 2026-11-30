@@ -318,11 +318,13 @@
       try { return localStorage.getItem("directory_dont_count") === "1"; } catch { return false; }
     })(),
 
-    record(kind, businessId) {
+    record(kind, businessId, sponsorId) {
       if (!this.db || this.skip) return;
-      this.queue.push({ kind, business_id: businessId || null, visitor: this.visitor() });
+      const row = { kind, business_id: businessId || null, visitor: this.visitor() };
+      if (sponsorId) row.sponsor_id = sponsorId;
+      this.queue.push(row);
       // Taps send right away (the visitor may be leaving); views are batched
-      if (kind === "view") {
+      if (kind === "view" || kind === "sponsor_view") {
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.flush(), 800);
       } else this.flush();
@@ -351,6 +353,40 @@
       for (const card of cards) if (card.dataset.id) this.observer.observe(card);
     },
   };
+
+  // ---------- Sponsor banner ----------
+  async function showSponsor(db) {
+    if (!db) return;
+    const { data, error } = await db.from("sponsor_banner").select("*");
+    if (error || !data || !data.length) return;
+    // Several current sponsors take turns: one at random per visit
+    const sp = data[Math.floor(Math.random() * data.length)];
+
+    $("sponsor-name").textContent = sp.name;
+    $("sponsor-message").textContent = sp.message || "";
+    $("sponsor-message").hidden = !sp.message;
+
+    const logo = $("sponsor-logo");
+    logo.replaceChildren();
+    const logoSrc = safeUrl(sp.logo_url);
+    if (logoSrc) {
+      const img = el("img", { src: logoSrc, alt: "" });
+      img.addEventListener("error", () => { img.remove(); logo.textContent = initials(sp.name); });
+      logo.append(img);
+    } else logo.textContent = initials(sp.name);
+
+    const link = $("sponsor-link");
+    const href = safeUrl(sp.link);
+    if (href) {
+      link.href = href;
+      link.addEventListener("click", () => stats.record("sponsor_click", null, sp.id));
+    } else {
+      link.removeAttribute("href");
+      $("sponsor-cta").hidden = true;
+    }
+    $("sponsor").hidden = false;
+    if (stats.firstToday("sponsor:" + sp.id)) stats.record("sponsor_view", null, sp.id);
+  }
 
   // ---------- Loading listings ----------
   // Live listings from the accounts database, when it's set up
@@ -413,6 +449,7 @@
     });
     update();
     stats.record("visit");
+    showSponsor(stats.db).catch((err) => console.warn("Sponsor banner:", err));
     // Send any waiting counts before the visitor leaves or switches apps
     document.addEventListener("visibilitychange", () => { if (document.hidden) stats.flush(); });
     window.addEventListener("pagehide", () => stats.flush());

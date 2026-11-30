@@ -142,6 +142,39 @@ create view public.directory as
 
 grant select on public.directory to anon, authenticated;
 
+-- ---------- Sponsor banner ----------
+-- Paid sponsors shown in a banner on the directory until "show_until".
+-- If several are current, the website picks one at random per visit.
+
+create table if not exists public.sponsors (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(trim(name)) > 0),
+  message     text,
+  link        text,
+  logo_url    text,
+  show_until  timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.sponsors enable row level security;
+
+drop policy if exists "admins manage sponsors" on public.sponsors;
+create policy "admins manage sponsors" on public.sponsors
+  for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+revoke all on public.sponsors from anon;
+grant select, insert, update, delete on public.sponsors to authenticated;
+
+drop view if exists public.sponsor_banner;
+create view public.sponsor_banner as
+  select id, name, message, link, logo_url
+  from public.sponsors
+  where show_until > now();
+
+grant select on public.sponsor_banner to anon, authenticated;
+
 -- ---------- Visitor stats ----------
 -- One row per site visit, per listing seen, and per tap on a listing's
 -- buttons. "visitor" is a random ID stored in the browser — no names,
@@ -159,6 +192,15 @@ create table if not exists public.events (
 create index if not exists events_created_idx on public.events (created_at);
 create index if not exists events_business_idx on public.events (business_id, created_at);
 
+-- Sponsor banner views and taps
+alter table public.events add column if not exists
+  sponsor_id uuid references public.sponsors (id) on delete cascade;
+create index if not exists events_sponsor_idx on public.events (sponsor_id, created_at);
+alter table public.events drop constraint if exists events_kind_check;
+alter table public.events add constraint events_kind_check check (kind in
+  ('visit', 'view', 'facebook', 'phone', 'directions', 'instagram', 'website', 'email',
+   'sponsor_view', 'sponsor_click'));
+
 alter table public.events enable row level security;
 
 -- Anyone may record an event, but only these three columns (so nobody can
@@ -168,7 +210,7 @@ drop policy if exists "anyone can record events" on public.events;
 create policy "anyone can record events" on public.events
   for insert to anon, authenticated with check (true);
 revoke all on public.events from anon, authenticated;
-grant insert (kind, business_id, visitor) on public.events to anon, authenticated;
+grant insert (kind, business_id, sponsor_id, visitor) on public.events to anon, authenticated;
 
 -- Per-listing numbers. Owners get their own listings; admins get all.
 drop function if exists public.business_stats(int);
@@ -208,7 +250,7 @@ begin
     'visits',   (select count(*) from public.events
                  where kind = 'visit' and created_at >= since),
     'taps',     (select count(*) from public.events
-                 where kind not in ('visit', 'view') and created_at >= since),
+                 where kind not in ('visit', 'view', 'sponsor_view', 'sponsor_click') and created_at >= since),
     'daily',    (select coalesce(json_agg(d order by d.day), '[]'::json) from (
                    select (created_at at time zone 'America/Indiana/Indianapolis')::date as day,
                           count(distinct visitor) as visitors
@@ -219,6 +261,24 @@ begin
 end;
 $$;
 
+-- Sponsor banner numbers, admins only.
+drop function if exists public.sponsor_stats(int);
+create function public.sponsor_stats(n_days int default 30)
+returns table (sponsor_id uuid, views bigint, clicks bigint)
+language sql stable security definer set search_path = public as $$
+  select s.id,
+         count(e.id) filter (where e.kind = 'sponsor_view'),
+         count(e.id) filter (where e.kind = 'sponsor_click')
+  from public.sponsors s
+  left join public.events e
+    on e.sponsor_id = s.id
+   and e.created_at >= now() - make_interval(days => greatest(1, least(n_days, 366)))
+  where public.is_admin()
+  group by s.id
+$$;
+
+revoke execute on function public.sponsor_stats(int) from public, anon;
+grant execute on function public.sponsor_stats(int) to authenticated;
 revoke execute on function public.business_stats(int) from public, anon;
 revoke execute on function public.site_stats(int) from public, anon;
 grant execute on function public.business_stats(int) to authenticated;

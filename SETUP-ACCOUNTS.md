@@ -90,6 +90,7 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **The Mad Batter** is already in the database. Edit it and add the owner's email so they can manage it.
 - **Hiding a listing:** edit it and set **Status** to *Hidden*.
 - **Featured listings:** edit a listing and, under **Admin only**, set **Featured until** (tap **+1 month** to add a month). Featured businesses show first with a ⭐ badge and go back to normal automatically after that date. Owners can't feature themselves.
+- **Sponsor banner:** in the **Sponsor banner** panel, tap **+ Add a sponsor**. Enter their name, a one-line message, their link and logo, and a **Show until** date. The banner appears near the top of the directory until that date. If several sponsors are current, they take turns. Each sponsor shows how many people saw the banner and how many tapped it, which is handy for renewals.
 - **Visitor stats:** the **Visitor stats** panel at the top of your account page shows visitors, plus how often each listing was seen and how many people tapped Facebook, called or asked for directions. Owners see their own numbers on their account page. No names, emails, IP addresses or cookies are collected, just a random ID kept in each visitor's browser so repeat visits aren't double-counted.
 
 ## Updating the database
