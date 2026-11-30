@@ -265,3 +265,40 @@ button.btn:disabled { opacity: 0.6; cursor: wait; }
   .pill-pending { background: #3a3117; color: #f0d58a; }
   .pill-hidden { background: #2a3136; color: #b0bec5; }
 }
+
+/* Featured listings */
+.card-featured { border: 2px solid #e0a800; box-shadow: 0 4px 14px rgba(224, 168, 0, 0.18); }
+.featured-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: #ffd54f; color: #3d2e00;
+  font-size: 0.8rem; font-weight: 700;
+  padding: 4px 10px; border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.pill-featured { background: #fff3cd; color: #7a5a00; }
+@media (prefers-color-scheme: dark) {
+  .card-featured { border-color: #c9a227; }
+  .pill-featured { background: #3a3117; color: #f0d58a; }
+}
+
+/* Stats */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.stat { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.stat-value { display: block; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-label { color: var(--muted); font-size: 0.85rem; }
+.stat-table-wrap { overflow-x: auto; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.stat-table th, .stat-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.stat-table th:first-child, .stat-table td:first-child { text-align: left; white-space: normal; }
+.stat-table th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.biz-stats { flex-basis: 100%; font-size: 0.85rem; color: var(--muted); margin: 0; }
+.featured-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.featured-row input { flex: 1 1 160px; width: auto; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.panel-head h2 { margin: 0; }
+.panel-head select { width: auto; padding: 8px 12px; }
+.admin-fields > label[for] { font-weight: 600; font-size: 0.95rem; margin-bottom: -8px; }
+.admin-fields > label[for] .muted { font-weight: 400; }
+.stat-table td:first-child { min-width: 9rem; }
+.stat-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.stat-label { display: block; line-height: 1.3; }

@@ -126,8 +126,15 @@
     return node;
   }
 
-  function linkButton(href, label, cls) {
-    return el("a", { href, className: `btn ${cls}`, target: "_blank", rel: "noopener" }, label);
+  function linkButton(href, label, cls, track) {
+    const a = el("a", { href, className: `btn ${cls}`, target: "_blank", rel: "noopener" }, label);
+    a.dataset.track = track;
+    return a;
+  }
+
+  function tracked(a, kind) {
+    a.dataset.track = kind;
+    return a;
   }
 
   // ---------- Rendering ----------
@@ -149,6 +156,11 @@
   function renderCard(b) {
     const card = els.template.content.firstElementChild.cloneNode(true);
     card.querySelector(".card-name").textContent = b.name;
+    if (b.id) card.dataset.id = b.id;
+    if (b.featured) {
+      card.classList.add("card-featured");
+      card.querySelector(".card-cover").append(el("span", { className: "featured-badge" }, "⭐ Featured"));
+    }
     card.style.setProperty("--hue", hueFor(b.name));
 
     // Cover photo: falls back to a colored banner
@@ -182,21 +194,21 @@
     const details = card.querySelector(".card-details");
     if (b.phone) {
       const li = el("li", {}, "📞 ");
-      li.append(el("a", { href: "tel:" + b.phone.replace(/[^\d+]/g, "") }, b.phone));
+      li.append(tracked(el("a", { href: "tel:" + b.phone.replace(/[^\d+]/g, "") }, b.phone), "phone"));
       details.append(li);
     }
     if (b.email) {
       const li = el("li", {}, "✉️ ");
-      li.append(el("a", { href: "mailto:" + b.email }, b.email));
+      li.append(tracked(el("a", { href: "mailto:" + b.email }, b.email), "email"));
       details.append(li);
     }
     if (b.address) {
       const li = el("li", {}, "📍 ");
       const q = [b.address, b.town].filter(Boolean).join(", ");
-      li.append(el("a", {
+      li.append(tracked(el("a", {
         href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q),
         target: "_blank", rel: "noopener",
-      }, b.address));
+      }, b.address), "directions"));
       details.append(li);
     }
     if (b.hours) details.append(el("li", { className: "multiline" }, "🕒 " + b.hours));
@@ -210,9 +222,9 @@
 
     const links = card.querySelector(".card-links");
     const fb = safeUrl(b.facebook), ig = safeUrl(b.instagram), web = safeUrl(b.website);
-    if (fb) links.append(linkButton(fb, "Facebook", "btn-fb"));
-    if (ig) links.append(linkButton(ig, "Instagram", "btn-outline"));
-    if (web) links.append(linkButton(web, "Website", "btn-outline"));
+    if (fb) links.append(linkButton(fb, "Facebook", "btn-fb", "facebook"));
+    if (ig) links.append(linkButton(ig, "Instagram", "btn-outline", "instagram"));
+    if (web) links.append(linkButton(web, "Website", "btn-outline", "website"));
     if (!links.children.length) links.remove();
 
     if (b.updated_at) {
@@ -239,6 +251,7 @@
 
     const list = businesses.filter((b) => matches(b, words, category, town));
     els.results.replaceChildren(...list.map(renderCard));
+    stats.watch(els.results.children);
     els.count.textContent = `Showing ${list.length} of ${businesses.length} ${businesses.length === 1 ? "business" : "businesses"}`;
     els.empty.hidden = list.length > 0;
 
@@ -265,6 +278,75 @@
     els.town.value = p.get("town") || "";
   }
 
+  // ---------- Visitor stats ----------
+  // Anonymous counts only: a random ID kept in this browser so repeat visits
+  // aren't double-counted. No names, emails, IP addresses or cookies.
+  const stats = {
+    db: null,
+    queue: [],
+    timer: null,
+    observer: null,
+
+    visitor() {
+      try {
+        let id = localStorage.getItem("directory_visitor");
+        if (!id) {
+          id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).slice(0, 40);
+          localStorage.setItem("directory_visitor", id);
+        }
+        return id;
+      } catch {
+        return null;
+      }
+    },
+
+    // Count a listing as "seen" once per visitor per day
+    firstToday(key) {
+      const day = new Date().toISOString().slice(0, 10);
+      try {
+        const seen = JSON.parse(localStorage.getItem("directory_seen") || "{}");
+        if (seen.day !== day) { seen.day = day; seen.ids = []; }
+        if (seen.ids.includes(key)) return false;
+        seen.ids.push(key);
+        localStorage.setItem("directory_seen", JSON.stringify(seen));
+      } catch { /* storage blocked: count it anyway */ }
+      return true;
+    },
+
+    record(kind, businessId) {
+      if (!this.db) return;
+      this.queue.push({ kind, business_id: businessId || null, visitor: this.visitor() });
+      // Taps send right away (the visitor may be leaving); views are batched
+      if (kind === "view") {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.flush(), 800);
+      } else this.flush();
+    },
+
+    flush() {
+      if (!this.queue.length) return;
+      const rows = this.queue.splice(0);
+      this.db.from("events").insert(rows).then(({ error }) => {
+        if (error) console.warn("Stats not recorded:", error.message);
+      });
+    },
+
+    watch(cards) {
+      if (!this.db || !("IntersectionObserver" in window)) return;
+      if (!this.observer) {
+        this.observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const id = entry.target.dataset.id;
+            this.observer.unobserve(entry.target);
+            if (id && this.firstToday(id)) this.record("view", id);
+          }
+        }, { threshold: 0.5 });
+      }
+      for (const card of cards) if (card.dataset.id) this.observer.observe(card);
+    },
+  };
+
   // ---------- Loading listings ----------
   // Live listings from the accounts database, when it's set up
   async function loadFromDatabase() {
@@ -276,6 +358,7 @@
       return null;
     }
     if (!db) return null;
+    stats.db = db;
     const { data, error } = await db.from("directory").select("*");
     if (error) {
       console.error("Database error, using backup list:", error);
@@ -287,7 +370,7 @@
       town: clean(r.town), address: clean(r.address), phone: clean(r.phone), email: clean(r.email),
       facebook: clean(r.facebook), instagram: clean(r.instagram), website: clean(r.website),
       hours: clean(r.hours), prices: clean(r.prices), logo: clean(r.logo_url), cover: clean(r.cover_url),
-      updated_at: r.updated_at,
+      updated_at: r.updated_at, id: r.id, featured: r.featured === true,
     })).filter((b) => b.name);
   }
 
@@ -302,7 +385,8 @@
     applyConfig();
     try {
       businesses = (await loadFromDatabase()) || (await loadFromCSV());
-      businesses.sort((a, b) => a.name.localeCompare(b.name));
+      // Featured listings first, then A–Z
+      businesses.sort((a, b) => (b.featured === true) - (a.featured === true) || a.name.localeCompare(b.name));
     } catch (err) {
       els.error.hidden = false;
       els.error.textContent = location.protocol === "file:"
@@ -317,7 +401,16 @@
     els.search.addEventListener("input", update);
     els.category.addEventListener("change", update);
     els.town.addEventListener("change", update);
+    els.results.addEventListener("click", (e) => {
+      const a = e.target.closest("a[data-track]");
+      const card = a && a.closest(".card");
+      if (card && card.dataset.id) stats.record(a.dataset.track, card.dataset.id);
+    });
     update();
+    stats.record("visit");
+    // Send any waiting counts before the visitor leaves or switches apps
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stats.flush(); });
+    window.addEventListener("pagehide", () => stats.flush());
   }
 
   init();

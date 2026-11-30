@@ -62,6 +62,29 @@
         <button id="new-business" class="btn btn-primary" type="button">+ Add a business</button>
       </div>
 
+      <div id="stats-section" class="panel" hidden>
+        <div class="panel-head">
+          <h2>Visitor stats</h2>
+          <select id="stats-days" aria-label="Time period">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><span class="stat-value" id="stat-visitors">–</span><span class="stat-label">people visited</span></div>
+          <div class="stat"><span class="stat-value" id="stat-visits">–</span><span class="stat-label">total visits</span></div>
+          <div class="stat"><span class="stat-value" id="stat-taps">–</span><span class="stat-label">taps to call, Facebook, etc.</span></div>
+        </div>
+        <div class="stat-table-wrap">
+          <table class="stat-table">
+            <thead><tr><th>Business</th><th>Seen</th><th>Facebook</th><th>Calls</th><th>Directions</th><th>Other</th></tr></thead>
+            <tbody id="stats-rows"></tbody>
+          </table>
+        </div>
+        <p class="muted small">"Seen" counts each person once a day when the listing appears on their screen. No personal information is collected.</p>
+      </div>
+
       <div id="admin-section" class="panel" hidden>
         <h2>Admin: all listings</h2>
         <div class="tabs" role="tablist">
@@ -145,6 +168,12 @@
               <option value="hidden">Hidden</option>
             </select>
           </label>
+          <label for="featured-until">Featured until <span class="muted">(shows first with a ⭐ badge; leave blank for a normal listing)</span></label>
+          <div class="featured-row">
+            <input id="featured-until" name="featured_until" type="date">
+            <button type="button" id="feature-month" class="btn btn-outline">+1 month</button>
+            <button type="button" id="feature-clear" class="link-button">Not featured</button>
+          </div>
           <label>Owner's login email <span class="muted">(this person can sign in and edit the listing)</span>
             <input name="owner_email" type="email" inputmode="email">
           </label>

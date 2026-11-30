@@ -36,6 +36,9 @@ create table if not exists public.businesses (
   updated_at  timestamptz not null default now()
 );
 
+-- Paid "Featured" placement: shows first with a badge until this date.
+alter table public.businesses add column if not exists featured_until timestamptz;
+
 create index if not exists businesses_owner_email_idx on public.businesses (lower(owner_email));
 create index if not exists businesses_status_idx on public.businesses (status);
 
@@ -57,7 +60,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- Owners can edit their listing details, but only admins can approve,
--- hide, or change who owns a listing.
+-- hide, feature, or change who owns a listing.
 create or replace function public.protect_business_fields()
 returns trigger language plpgsql set search_path = public as $$
 declare
@@ -69,12 +72,14 @@ begin
     if not privileged then
       new.status := 'pending';
       new.owner_email := public.current_email();
+      new.featured_until := null;
     end if;
     new.created_at := now();
   else
     if not privileged then
       new.status := old.status;
       new.owner_email := old.owner_email;
+      new.featured_until := old.featured_until;
     end if;
     new.id := old.id;
     new.created_at := old.created_at;
@@ -130,11 +135,94 @@ grant execute on function public.is_admin() to anon, authenticated;
 drop view if exists public.directory;
 create view public.directory as
   select id, name, category, description, town, address, phone, email,
-         facebook, instagram, website, hours, prices, logo_url, cover_url, updated_at
+         facebook, instagram, website, hours, prices, logo_url, cover_url, updated_at,
+         coalesce(featured_until > now(), false) as featured
   from public.businesses
   where status = 'approved';
 
 grant select on public.directory to anon, authenticated;
+
+-- ---------- Visitor stats ----------
+-- One row per site visit, per listing seen, and per tap on a listing's
+-- buttons. "visitor" is a random ID stored in the browser — no names,
+-- emails, IP addresses or cookies are recorded.
+
+create table if not exists public.events (
+  id          bigint generated always as identity primary key,
+  created_at  timestamptz not null default now(),
+  kind        text not null check (kind in
+              ('visit', 'view', 'facebook', 'phone', 'directions', 'instagram', 'website', 'email')),
+  business_id uuid references public.businesses (id) on delete cascade,
+  visitor     text check (visitor is null or length(visitor) <= 40)
+);
+
+create index if not exists events_created_idx on public.events (created_at);
+create index if not exists events_business_idx on public.events (business_id, created_at);
+
+alter table public.events enable row level security;
+
+-- Anyone may record an event, but only these three columns (so nobody can
+-- back-date entries), and nobody can read raw events: stats come from the
+-- functions below.
+drop policy if exists "anyone can record events" on public.events;
+create policy "anyone can record events" on public.events
+  for insert to anon, authenticated with check (true);
+revoke all on public.events from anon, authenticated;
+grant insert (kind, business_id, visitor) on public.events to anon, authenticated;
+
+-- Per-listing numbers. Owners get their own listings; admins get all.
+drop function if exists public.business_stats(int);
+create function public.business_stats(n_days int default 30)
+returns table (business_id uuid, name text, status text, views bigint, facebook bigint,
+               phone bigint, directions bigint, instagram bigint, website bigint, email bigint)
+language sql stable security definer set search_path = public as $$
+  select b.id, b.name, b.status,
+         count(e.id) filter (where e.kind = 'view'),
+         count(e.id) filter (where e.kind = 'facebook'),
+         count(e.id) filter (where e.kind = 'phone'),
+         count(e.id) filter (where e.kind = 'directions'),
+         count(e.id) filter (where e.kind = 'instagram'),
+         count(e.id) filter (where e.kind = 'website'),
+         count(e.id) filter (where e.kind = 'email')
+  from public.businesses b
+  left join public.events e
+    on e.business_id = b.id
+   and e.created_at >= now() - make_interval(days => greatest(1, least(n_days, 366)))
+  where lower(b.owner_email) = public.current_email() or public.is_admin()
+  group by b.id, b.name, b.status
+$$;
+
+-- Whole-site numbers, admins only.
+drop function if exists public.site_stats(int);
+create function public.site_stats(n_days int default 30)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  since timestamptz := now() - make_interval(days => greatest(1, least(n_days, 366)));
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can see site stats';
+  end if;
+  return json_build_object(
+    'visitors', (select count(distinct visitor) from public.events
+                 where kind = 'visit' and created_at >= since),
+    'visits',   (select count(*) from public.events
+                 where kind = 'visit' and created_at >= since),
+    'taps',     (select count(*) from public.events
+                 where kind not in ('visit', 'view') and created_at >= since),
+    'daily',    (select coalesce(json_agg(d order by d.day), '[]'::json) from (
+                   select (created_at at time zone 'America/Indiana/Indianapolis')::date as day,
+                          count(distinct visitor) as visitors
+                   from public.events
+                   where kind = 'visit' and created_at >= since
+                   group by 1) d)
+  );
+end;
+$$;
+
+revoke execute on function public.business_stats(int) from public, anon;
+revoke execute on function public.site_stats(int) from public, anon;
+grant execute on function public.business_stats(int) to authenticated;
+grant execute on function public.site_stats(int) to authenticated;
 
 -- ---------- Photo storage ----------
 -- Public bucket; each signed-in user may only upload into their own folder.

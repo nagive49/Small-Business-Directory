@@ -15,6 +15,7 @@
   let adminFilter = "pending";
   let editing = null;      // listing being edited (null = new)
   let photos = {};         // { logo: {file, url} | {url}, cover: ... }
+  let statsById = {};      // last-30-day numbers per listing
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }
@@ -157,6 +158,58 @@
       return;
     }
     all = data;
+
+    // Last 30 days of numbers for each listing this person can see
+    const res = await db.rpc("business_stats", { n_days: 30 });
+    statsById = {};
+    if (!res.error) for (const r of res.data || []) statsById[r.business_id] = r;
+  }
+
+  const isFeatured = (b) => !!b.featured_until && new Date(b.featured_until) > new Date();
+  const fmtDate = (ts) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function statsLine(b) {
+    const r = statsById[b.id];
+    if (!r || b.status !== "approved") return null;
+    const parts = [plural(Number(r.views), "person saw it", "people saw it"),
+      plural(Number(r.facebook), "Facebook tap", "Facebook taps"),
+      plural(Number(r.phone), "call", "calls")];
+    const other = Number(r.directions) + Number(r.instagram) + Number(r.website) + Number(r.email);
+    if (other) parts.push(plural(other, "other tap", "other taps"));
+    return el("p", { className: "biz-stats" }, "Last 30 days: " + parts.join(" · "));
+  }
+
+  async function loadSiteStats() {
+    const days = Number($("stats-days").value);
+    const [site, perBiz] = await Promise.all([
+      db.rpc("site_stats", { n_days: days }),
+      db.rpc("business_stats", { n_days: days }),
+    ]);
+    if (site.error || perBiz.error) {
+      $("stats-rows").replaceChildren(el("tr", {}, ""));
+      return notify("Couldn't load stats: " + friendlyError(site.error || perBiz.error), "error");
+    }
+    const n = (v) => Number(v || 0).toLocaleString();
+    $("stat-visitors").textContent = n(site.data.visitors);
+    $("stat-visits").textContent = n(site.data.visits);
+    $("stat-taps").textContent = n(site.data.taps);
+
+    const rows = (perBiz.data || [])
+      .filter((r) => r.status === "approved")
+      .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name))
+      .map((r) => {
+        const tr = el("tr");
+        const other = Number(r.instagram) + Number(r.website) + Number(r.email);
+        for (const v of [r.name, n(r.views), n(r.facebook), n(r.phone), n(r.directions), n(other)]) tr.append(el("td", {}, v));
+        return tr;
+      });
+    if (!rows.length) {
+      const tr = el("tr");
+      tr.append(el("td", { colSpan: 6, className: "muted" }, "No live listings yet."));
+      rows.push(tr);
+    }
+    $("stats-rows").replaceChildren(...rows);
   }
 
   function myListings() {
@@ -164,7 +217,7 @@
     return all.filter((b) => (b.owner_email || "").toLowerCase() === me);
   }
 
-  function listingRow(b) {
+  function listingRow(b, withStats) {
     const row = el("div", { className: "biz-row" });
     const avatar = el("div", { className: "biz-avatar" });
     if (b.logo_url) avatar.append(el("img", { src: b.logo_url, alt: "" }));
@@ -180,12 +233,16 @@
     const edit = el("button", { type: "button", className: "btn btn-outline" }, "Edit");
     edit.addEventListener("click", () => openEditor(b));
 
-    row.append(avatar, text, pill, edit);
+    row.append(avatar, text, pill);
+    if (isFeatured(b)) row.append(el("span", { className: "pill pill-featured" }, "⭐ Featured until " + fmtDate(b.featured_until)));
+    row.append(edit);
     if (isAdmin && b.status === "pending") {
       const approve = el("button", { type: "button", className: "btn btn-primary" }, "Approve");
       approve.addEventListener("click", () => setStatus(b, "approved"));
       row.append(approve);
     }
+    const line = withStats && statsLine(b);
+    if (line) row.append(line);
     return row;
   }
 
@@ -193,21 +250,23 @@
     show("editor", false);
     show("dashboard");
     const mine = myListings();
-    $("mine-list").replaceChildren(...mine.map(listingRow));
+    $("mine-list").replaceChildren(...mine.map((b) => listingRow(b, true)));
     show("mine-empty", !mine.length && !isAdmin);
     show("mine-section", mine.length > 0 || !isAdmin);
     $("new-business").textContent = mine.length ? "+ Add another business" : "+ Add a business";
     $("mine-section").querySelector("h2").textContent = mine.length > 1 ? "Your businesses" : "Your business";
 
     show("admin-section", isAdmin);
+    show("stats-section", isAdmin);
     if (isAdmin) {
+      loadSiteStats();
       const pending = all.filter((b) => b.status === "pending").length;
       $("pending-count").textContent = pending ? `(${pending})` : "";
       for (const tab of document.querySelectorAll("[data-filter]")) {
         tab.setAttribute("aria-pressed", String(tab.dataset.filter === adminFilter));
       }
       const list = all.filter((b) => b.status === adminFilter);
-      $("admin-list").replaceChildren(...list.map(listingRow));
+      $("admin-list").replaceChildren(...list.map((b) => listingRow(b, false)));
       show("admin-empty", !list.length);
       // Admins add listings for businesses from here
       $("admin-section").append($("new-business"));
@@ -239,6 +298,7 @@
     for (const k of FIELDS) f.elements[k].value = (b && b[k]) || "";
     f.elements.status.value = (b && b.status) || "approved";
     f.elements.owner_email.value = (b && b.owner_email) || "";
+    f.elements.featured_until.value = b && isFeatured(b) ? toDateInput(new Date(b.featured_until)) : "";
 
     const isNew = !b;
     $("editor-title").textContent = isNew ? "Add your business" : "Edit " + b.name;
@@ -354,6 +414,9 @@
       if (isAdmin) {
         row.status = f.elements.status.value;
         row.owner_email = f.elements.owner_email.value.trim().toLowerCase() || null;
+        const until = f.elements.featured_until.value;
+        // Featured through the end of the chosen day
+        row.featured_until = until ? new Date(until + "T23:59:59").toISOString() : null;
       }
 
       const query = editing
@@ -387,6 +450,21 @@
     showDashboard();
   }
 
+  function toDateInput(d) {
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function featureOneMonth() {
+    const input = $("editor-form").elements.featured_until;
+    const today = new Date();
+    const current = input.value ? new Date(input.value + "T12:00:00") : null;
+    const start = current && current > today ? current : today;
+    const next = new Date(start);
+    next.setMonth(next.getMonth() + 1);
+    input.value = toDateInput(next);
+  }
+
   // ---------- Events ----------
   function bindEvents() {
     $("signin-form").addEventListener("submit", sendLink);
@@ -402,6 +480,9 @@
     $("cover-file").addEventListener("change", (e) => pickPhoto("cover", e.target));
     $("remove-logo").addEventListener("click", () => { photos.logo = { url: "" }; updatePreviews(); });
     $("remove-cover").addEventListener("click", () => { photos.cover = { url: "" }; updatePreviews(); });
+    $("feature-month").addEventListener("click", featureOneMonth);
+    $("feature-clear").addEventListener("click", () => { $("editor-form").elements.featured_until.value = ""; });
+    $("stats-days").addEventListener("change", loadSiteStats);
     for (const tab of document.querySelectorAll("[data-filter]")) {
       tab.addEventListener("click", () => { adminFilter = tab.dataset.filter; showDashboard(); });
     }

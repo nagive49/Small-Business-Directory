@@ -89,6 +89,12 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Adding a business yourself:** tap **+ Add a business**, fill it in, and put the owner's email in **Owner's login email**. When they sign in with that email, they can edit their own listing.
 - **The Mad Batter** is already in the database. Edit it and add the owner's email so they can manage it.
 - **Hiding a listing:** edit it and set **Status** to *Hidden*.
+- **Featured listings:** edit a listing and, under **Admin only**, set **Featured until** (tap **+1 month** to add a month). Featured businesses show first with a ⭐ badge and go back to normal automatically after that date. Owners can't feature themselves.
+- **Visitor stats:** the **Visitor stats** panel at the top of your account page shows visitors, plus how often each listing was seen and how many people tapped Facebook, called or asked for directions. Owners see their own numbers on their account page. No names, emails, IP addresses or cookies are collected, just a random ID kept in each visitor's browser so repeat visits aren't double-counted.
+
+## Updating the database
+
+When new features need database changes, `supabase/setup.sql` is updated. Run the **whole file** again in the SQL Editor. It's safe to re-run, and it keeps your listings, photos and admins.
 
 ## Good to know
 
