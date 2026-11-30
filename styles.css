@@ -326,3 +326,22 @@ a.sponsor-body:hover { border-color: var(--accent); }
 .sponsor-logo-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .sponsor-logo-lg { width: 72px; height: 72px; font-size: 1.3rem; }
 .sponsor-logo-edit .btn { cursor: pointer; padding: 7px 14px; font-size: 0.85rem; }
+
+/* Advertise page */
+.why-list { padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.plans .panel { margin-bottom: 0; }
+.plan { position: relative; display: flex; flex-direction: column; }
+.plan ul { padding-left: 20px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.plan-price { font-size: 1.5rem; font-weight: 700; margin: 0 0 12px; }
+.plan-price .muted { font-size: 0.9rem; font-weight: 400; }
+.plan-tag { align-self: flex-start; font-size: 0.75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px; }
+.plan-sponsor { border: 2px solid var(--accent); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.add-upsell { margin: 14px 0 0; font-size: 0.9rem; }
+.inline-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--muted); cursor: pointer; }
+.inline-check input { width: auto; }
+.inquiry .biz-text { flex-basis: 100%; }
+.inquiry-msg { margin: 6px 0 0; font-size: 0.95rem; }
+.inquiry.is-handled { opacity: 0.6; }
+.panel-head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

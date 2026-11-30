@@ -62,6 +62,15 @@
         <button id="new-business" class="btn btn-primary" type="button">+ Add a business</button>
       </div>
 
+      <div id="inquiry-section" class="panel" hidden>
+        <div class="panel-head">
+          <h2>Advertising inquiries <span id="inquiry-count" class="pill pill-pending" hidden></span></h2>
+          <label class="inline-check"><input type="checkbox" id="show-handled"> Show handled</label>
+        </div>
+        <div id="inquiry-list" class="biz-list"></div>
+        <p id="inquiry-empty" class="muted" hidden>No new inquiries. Businesses can contact you from the <a href="advertise.html">Advertise page</a>.</p>
+      </div>
+
       <div id="stats-section" class="panel" hidden>
         <div class="panel-head">
           <h2>Visitor stats</h2>

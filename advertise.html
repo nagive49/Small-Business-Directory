@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advertise With Us</title>
+  <meta name="description" content="Reach local customers in Elkhart County with a featured listing or a directory sponsorship.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header site-header-small">
+    <div class="wrap">
+      <a class="back-link" href="./">← Back to the directory</a>
+      <h1>Advertise with us</h1>
+      <p class="tagline">Put your business in front of local people who are looking for local businesses.</p>
+    </div>
+  </header>
+
+  <main class="wrap account">
+    <section class="panel">
+      <h2>Why advertise here?</h2>
+      <ul class="why-list">
+        <li><strong>A local audience.</strong> Everyone who visits is looking for a small business in <span class="area-name">our area</span>.</li>
+        <li><strong>Supports small businesses.</strong> Listings are free, so your support helps keep the directory free for home-based and Facebook-only businesses.</li>
+        <li><strong>Real numbers.</strong> You'll get a monthly report of how many people saw your listing or banner and how many tapped through to you.</li>
+        <li><strong>No contracts.</strong> Pay by the month or save with 3 months. It ends automatically. No surprise charges.</li>
+      </ul>
+    </section>
+
+    <div class="plans">
+      <section class="panel plan">
+        <span class="plan-tag">For listed businesses</span>
+        <h2>⭐ Featured listing</h2>
+        <p class="plan-price"><span id="featured-price"></span> <span class="muted" id="featured-note"></span></p>
+        <ul>
+          <li>Shown <strong>first</strong>, at the top of the directory and every search</li>
+          <li>Gold ⭐ Featured badge and highlighted card</li>
+          <li>See your views, Facebook taps and calls anytime in your business account</li>
+        </ul>
+      </section>
+
+      <section class="panel plan plan-sponsor">
+        <span class="plan-tag">Most visible</span>
+        <h2>Directory sponsor</h2>
+        <p class="plan-price"><span id="sponsor-price"></span> <span class="muted" id="sponsor-note"></span></p>
+        <ul>
+          <li>Your logo, name and message in a banner near the top of the directory</li>
+          <li>Seen on <strong>every visit</strong>, by every visitor</li>
+          <li>Links straight to your website or Facebook page</li>
+          <li>Monthly report of banner views and taps</li>
+        </ul>
+      </section>
+    </div>
+
+    <p id="founding-offer" class="notice notice-ok" hidden></p>
+
+    <section class="panel" id="contact">
+      <h2>Get in touch</h2>
+      <div id="inquiry-done" hidden>
+        <p class="notice notice-ok">Thanks! We got your message and will be in touch soon.</p>
+      </div>
+      <form id="inquiry-form" class="stack" novalidate>
+        <p class="muted">Tell us a little about your business and we'll reach out with details. No obligation.</p>
+        <label>Your name *
+          <input name="name" required maxlength="120" autocomplete="name">
+        </label>
+        <label>Business name
+          <input name="business" maxlength="160" autocomplete="organization">
+        </label>
+        <label>Email or phone number *
+          <input name="contact" required maxlength="200" autocomplete="email">
+        </label>
+        <label>I'm interested in
+          <select name="interest">
+            <option value="featured">A featured listing</option>
+            <option value="sponsor">Sponsoring the directory</option>
+            <option value="unsure" selected>Not sure yet</option>
+          </select>
+        </label>
+        <label>Message <span class="muted">(optional)</span>
+          <textarea name="message" rows="3" maxlength="2000"></textarea>
+        </label>
+        <!-- Spam trap: hidden from people, bots fill it in -->
+        <label class="visually-hidden" aria-hidden="true">Leave this empty
+          <input name="website" tabindex="-1" autocomplete="off">
+        </label>
+        <p id="inquiry-error" class="error-text" role="alert" hidden></p>
+        <button id="inquiry-send" class="btn btn-primary" type="submit">Send</button>
+      </form>
+    </section>
+
+    <p class="muted small">Basic listings are always free. <a href="account.html">List your business →</a></p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="advertise.js"></script>
+</body>
+</html>

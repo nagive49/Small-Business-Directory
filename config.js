@@ -29,6 +29,14 @@ window.DIRECTORY_CONFIG = {
   supabaseUrl: "https://surdgkfypoqsjpaenway.supabase.co",
   supabaseAnonKey: "sb_publishable_huZeSi60vpYYEniuCw6Ozw_pFkrmsYW",
 
+  // Prices shown on the "Advertise with us" page (advertise.html)
+  advertising: {
+    featured: { price: "$15/month", note: "or $40 for 3 months" },
+    sponsor: { price: "$75/month", note: "or $200 for 3 months" },
+    // Leave as "" to hide
+    foundingOffer: "Founding sponsors: the first two sponsors get $50/month, locked in for a full year.",
+  },
+
   // Categories owners can pick from
   categories: [
     "Food & Drink",

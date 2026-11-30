@@ -175,6 +175,43 @@ create view public.sponsor_banner as
 
 grant select on public.sponsor_banner to anon, authenticated;
 
+-- ---------- Advertising inquiries ----------
+-- Sent from the "Advertise with us" page. Anyone can send one; only
+-- admins can read them.
+
+create table if not exists public.inquiries (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  name        text not null check (length(trim(name)) between 1 and 120),
+  business    text check (business is null or length(business) <= 160),
+  contact     text not null check (length(trim(contact)) between 3 and 200),
+  interest    text check (interest is null or interest in ('featured', 'sponsor', 'unsure')),
+  message     text check (message is null or length(message) <= 2000),
+  handled     boolean not null default false
+);
+
+alter table public.inquiries enable row level security;
+
+drop policy if exists "anyone can send an inquiry" on public.inquiries;
+create policy "anyone can send an inquiry" on public.inquiries
+  for insert to anon, authenticated with check (true);
+
+drop policy if exists "admins read inquiries" on public.inquiries;
+create policy "admins read inquiries" on public.inquiries
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists "admins update inquiries" on public.inquiries;
+create policy "admins update inquiries" on public.inquiries
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "admins delete inquiries" on public.inquiries;
+create policy "admins delete inquiries" on public.inquiries
+  for delete to authenticated using (public.is_admin());
+
+revoke all on public.inquiries from anon, authenticated;
+grant insert (name, business, contact, interest, message) on public.inquiries to anon, authenticated;
+grant select, update, delete on public.inquiries to authenticated;
+
 -- ---------- Visitor stats ----------
 -- One row per site visit, per listing seen, and per tap on a listing's
 -- buttons. "visitor" is a random ID stored in the browser — no names,

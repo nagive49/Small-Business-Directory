@@ -20,6 +20,8 @@
   let sponsorStats = {};
   let editingSponsor = null;
   let sponsorLogo = { url: "" };
+  let inquiries = [];
+  const INTEREST = { featured: "Featured listing", sponsor: "Sponsorship", unsure: "Not sure yet" };
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }
@@ -268,9 +270,11 @@
     show("admin-section", isAdmin);
     show("stats-section", isAdmin);
     show("sponsor-section", isAdmin);
+    show("inquiry-section", isAdmin);
     if (isAdmin) {
       loadSiteStats();
       loadSponsors();
+      loadInquiries();
       const pending = all.filter((b) => b.status === "pending").length;
       $("pending-count").textContent = pending ? `(${pending})` : "";
       for (const tab of document.querySelectorAll("[data-filter]")) {
@@ -485,6 +489,62 @@
     input.value = toDateInput(next);
   }
 
+  // ---------- Advertising inquiries (admin) ----------
+  async function loadInquiries() {
+    const { data, error } = await db.from("inquiries").select("*").order("created_at", { ascending: false });
+    if (error) return notify("Couldn't load inquiries: " + friendlyError(error), "error");
+    inquiries = data || [];
+    renderInquiries();
+  }
+
+  function contactLink(contact) {
+    const c = contact.trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) return el("a", { href: "mailto:" + c }, c);
+    const digits = c.replace(/[^\d+]/g, "");
+    if (digits.length >= 7) return el("a", { href: "tel:" + digits }, c);
+    return el("span", {}, c);
+  }
+
+  function renderInquiries() {
+    const fresh = inquiries.filter((q) => !q.handled).length;
+    $("inquiry-count").textContent = fresh + " new";
+    show("inquiry-count", fresh > 0);
+    const list = $("show-handled").checked ? inquiries : inquiries.filter((q) => !q.handled);
+
+    $("inquiry-list").replaceChildren(...list.map((q) => {
+      const row = el("div", { className: "biz-row inquiry" + (q.handled ? " is-handled" : "") });
+      const text = el("div", { className: "biz-text" });
+      text.append(el("strong", {}, q.name + (q.business ? " · " + q.business : "")));
+      const meta = el("span", { className: "muted small" });
+      meta.append(contactLink(q.contact), " · " + (INTEREST[q.interest] || "") + " · " + fmtDate(q.created_at));
+      text.append(meta);
+      if (q.message) text.append(el("p", { className: "inquiry-msg multiline" }, q.message));
+
+      const toggle = el("button", { type: "button", className: "btn btn-outline" }, q.handled ? "Mark as new" : "Mark handled");
+      toggle.addEventListener("click", () => setHandled(q, !q.handled));
+      const del = el("button", { type: "button", className: "btn btn-danger" }, "Delete");
+      del.addEventListener("click", () => deleteInquiry(q));
+      row.append(text, toggle, del);
+      return row;
+    }));
+    show("inquiry-empty", !list.length);
+  }
+
+  async function setHandled(q, handled) {
+    const { error } = await db.from("inquiries").update({ handled }).eq("id", q.id);
+    if (error) return notify("Couldn't update: " + friendlyError(error), "error");
+    q.handled = handled;
+    renderInquiries();
+  }
+
+  async function deleteInquiry(q) {
+    if (!confirm(`Delete the inquiry from ${q.name}?`)) return;
+    const { error } = await db.from("inquiries").delete().eq("id", q.id);
+    if (error) return notify("Couldn't delete: " + friendlyError(error), "error");
+    inquiries = inquiries.filter((x) => x.id !== q.id);
+    renderInquiries();
+  }
+
   // ---------- Sponsor banner (admin) ----------
   async function loadSponsors() {
     const [list, st] = await Promise.all([
@@ -627,6 +687,7 @@
     $("feature-clear").addEventListener("click", () => { $("editor-form").elements.featured_until.value = ""; });
     $("stats-days").addEventListener("change", loadSiteStats);
     $("new-sponsor").addEventListener("click", () => openSponsorEditor(null));
+    $("show-handled").addEventListener("change", renderInquiries);
     $("sponsor-form").addEventListener("submit", saveSponsor);
     $("sponsor-cancel").addEventListener("click", showDashboard);
     $("sponsor-delete").addEventListener("click", deleteSponsor);
