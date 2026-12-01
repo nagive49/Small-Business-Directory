@@ -336,6 +336,9 @@ create table if not exists public.app_settings (
 );
 insert into public.app_settings (key, value) values ('charge_coordinators', 'true')
 on conflict (key) do nothing;
+-- Each coordinator's first events are free; after that they need a plan.
+insert into public.app_settings (key, value) values ('free_events', '2')
+on conflict (key) do nothing;
 
 alter table public.app_settings enable row level security;
 drop policy if exists "anyone reads settings" on public.app_settings;
@@ -431,14 +434,16 @@ create view public.public_coordinators as
   where status = 'active';
 grant select on public.public_coordinators to anon, authenticated;
 
--- Called when a coordinator submits a new event: uses a paid credit or the
--- subscription (unless charging is turned off). Runs as the database owner
+-- Called when a coordinator submits a new event: free for their first
+-- events, then needs the monthly plan (or a credit an admin added), unless
+-- charging is turned off. Runs as the database owner
 -- so it can update the protected plan fields.
 create or replace function public.claim_event_slot()
 returns text language plpgsql security definer set search_path = public as $$
 declare
   c        public.coordinators;
   charging boolean;
+  free_n   int;
 begin
   select * into c from public.coordinators where lower(owner_email) = public.current_email();
   if not found then
@@ -449,9 +454,14 @@ begin
   end if;
   charging := coalesce((select (value #>> '{}')::boolean from public.app_settings
                         where key = 'charge_coordinators'), true);
+  free_n := coalesce((select (value #>> '{}')::int from public.app_settings
+                      where key = 'free_events'), 0);
   update public.coordinators set events_created = events_created + 1 where id = c.id;
   if not charging then
     return 'free';
+  end if;
+  if c.events_created < free_n then
+    return 'free_trial';
   end if;
   if c.subscription_until is not null and c.subscription_until > now() then
     return 'subscription';
@@ -460,7 +470,7 @@ begin
     update public.coordinators set event_credits = event_credits - 1 where id = c.id;
     return 'credit';
   end if;
-  raise exception 'PAYMENT_REQUIRED: Buy an event or subscribe to create another event.';
+  raise exception 'PAYMENT_REQUIRED: Your free events are used up. Start the monthly plan to create more events.';
 end;
 $$;
 

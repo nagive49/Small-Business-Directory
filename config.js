@@ -37,14 +37,14 @@ window.DIRECTORY_CONFIG = {
     foundingOffer: "Founding sponsors: the first two sponsors get $50/month, locked in for a full year.",
   },
 
-  // Coordinator plan prices (shown in the business account). Paste payment
-  // links from Square, PayPal or Stripe; after someone pays, add their event
-  // credit or subscription in the admin "Coordinators" panel.
+  // Coordinator plan, shown in the business account. Each coordinator's
+  // first events are free (the number is set in the database: app setting
+  // "free_events"). After that: the monthly plan. Paste a payment link from
+  // Square, PayPal or Stripe; after someone pays, add a month in the admin
+  // "Coordinators" panel.
   coordinatorPricing: {
-    perEvent: "$10",          // each of a coordinator's first events
-    firstEvents: 2,           // how many events can be bought one at a time
-    monthly: "$25/month",     // after that: unlimited events
-    perEventPaymentUrl: "",
+    freeEvents: 2,
+    monthly: "$10/month",
     monthlyPaymentUrl: "",
   },
 

@@ -30,6 +30,7 @@
 
   let myCoord = null;        // this person's coordinator profile
   let charging = true;       // are coordinators charged? (admin setting)
+  let freeEvents = (config.coordinatorPricing || {}).freeEvents || 0;  // free events per coordinator
   let allCoords = [];        // admins: every coordinator
   let coordAfterSave = null; // what to open after the profile is saved
   let coordPhotos = {};
@@ -126,11 +127,13 @@
       db.rpc("my_applications"),
       db.rpc("my_invitations"),
       db.from("coordinators").select("*").order("name"),
-      db.from("app_settings").select("*").eq("key", "charge_coordinators").maybeSingle(),
+      db.from("app_settings").select("*"),
     ]);
     allCoords = co.data || [];
     myCoord = allCoords.find((x) => (x.owner_email || "") === me()) || null;
-    charging = !(st.data && st.data.value === false);
+    const setting = (k) => ((st.data || []).find((r) => r.key === k) || {}).value;
+    charging = setting("charge_coordinators") !== false;
+    if (setting("free_events") != null) freeEvents = Number(setting("free_events")) || 0;
     if (m.error) C().notify("Couldn't load events: " + C().friendlyError(m.error), "error");
     markets = m.data || [];
     counts = {};
@@ -261,6 +264,8 @@
     C_.$("events-list").replaceChildren(...mine.map((ev) => eventRow(ev, false)));
     C_.$("events-heading").textContent = mine.length ? (mine.length > 1 ? "Your events" : "Your event") : "Organizing a market or event?";
     C_.show("events-intro", !mine.length);
+    $("events-intro").textContent = "Set up your coordinator page and list your events here. Vendors from the directory can apply in a tap, and you can accept, waitlist or decline them here." +
+      (charging && freeEvents ? ` Your first ${C_.plural(freeEvents, "event is", "events are")} free.` : "");
     C_.$("new-event").textContent = mine.length ? "+ Create another event" : "+ Create an event";
 
     // Admin: all events
@@ -291,7 +296,8 @@
   // ---------- Coordinator page & plan ----------
   const pricing = () => config.coordinatorPricing || {};
   const subActive = (c) => !!(c && c.subscription_until && new Date(c.subscription_until) > new Date());
-  const canCreateEvent = () => C().isAdmin || !charging || (myCoord && (subActive(myCoord) || myCoord.event_credits > 0));
+  const freeLeft = () => Math.max(0, freeEvents - ((myCoord && myCoord.events_created) || 0));
+  const canCreateEvent = () => C().isAdmin || !charging || (myCoord && (freeLeft() > 0 || subActive(myCoord) || myCoord.event_credits > 0));
 
   function renderCoordPanel() {
     const C_ = C();
@@ -311,27 +317,29 @@
       return;
     }
     const pr = pricing();
+    const left = freeLeft();
     if (subActive(myCoord)) {
       box.append(C_.el("p", {}, "✅ Monthly plan active until " + C_.fmtDate(myCoord.subscription_until) + ". Create as many events as you like."));
-    } else if (myCoord.event_credits > 0) {
+      return;
+    }
+    if (left > 0) {
+      box.append(C_.el("p", {}, `🎉 Your first ${C_.plural(freeEvents, "event is", "events are")} free. You have ${C_.plural(left, "free event", "free events")} left.`));
+      box.append(C_.el("p", { className: "muted small" }, `After that, it's ${pr.monthly || "a monthly plan"} for unlimited events.`));
+      return;
+    }
+    if (myCoord.event_credits > 0) {
       box.append(C_.el("p", {}, `✅ You have ${C_.plural(myCoord.event_credits, "event credit", "event credits")}. Each new event uses one.`));
-    } else {
-      const p = C_.el("p");
-      p.append(C_.el("strong", {}, "To create an event, choose a plan:"));
-      box.append(p);
+      return;
     }
-    if (!subActive(myCoord)) {
-      const opts = C_.el("div", { className: "plan-prices" });
-      const firstN = pr.firstEvents || 2;
-      if ((myCoord.events_created || 0) < firstN) {
-        opts.append(planOption(pr.perEvent || "", `per event, for your first ${firstN} events`, pr.perEventPaymentUrl, "1 event"));
-      }
-      opts.append(planOption(pr.monthly || "", "unlimited events, cancel anytime", pr.monthlyPaymentUrl, "monthly plan"));
-      box.append(opts);
-      box.append(C_.el("p", { className: "muted small" }, (pr.perEventPaymentUrl || pr.monthlyPaymentUrl)
-        ? "After you pay, tap “I've paid” and we'll add it to your account, usually within a day."
-        : "Tap “Request” and we'll get in touch about payment. Once it's added to your account, you can create your event."));
-    }
+    const p = C_.el("p");
+    p.append(C_.el("strong", {}, "Your free events are used up. Start the monthly plan to create more events:"));
+    box.append(p);
+    const opts = C_.el("div", { className: "plan-prices" });
+    opts.append(planOption(pr.monthly || "", "unlimited events, cancel anytime", pr.monthlyPaymentUrl, "monthly plan"));
+    box.append(opts);
+    box.append(C_.el("p", { className: "muted small" }, pr.monthlyPaymentUrl
+      ? "After you pay, tap “I've paid” and we'll turn on your plan, usually within a day."
+      : "Tap “Request” and we'll get in touch about payment. Once your plan is on, you can create events."));
   }
 
   function planOption(price, desc, url, what) {
@@ -420,7 +428,7 @@
     if (!canCreateEvent()) {
       C().showDashboard();
       setTimeout(() => {
-        C().notify("Choose a plan to create your event. Your coordinator page is all set.", "error");
+        C().notify("Your free events are used up. Start the monthly plan to create more events.", "error");
         $("coord-section").scrollIntoView({ block: "start" });
       }, 300);
       return;
@@ -438,8 +446,11 @@
       const text = C_.el("div", { className: "biz-text" });
       text.append(C_.el("strong", {}, co.name));
       text.append(C_.el("span", { className: "muted small" }, (co.owner_email || "") + " · " + C_.plural(co.events_created || 0, "event", "events") + " created"));
-      const plan = subActive(co) ? "Monthly until " + C_.fmtDate(co.subscription_until) : C_.plural(co.event_credits, "credit", "credits");
-      row.append(logoAvatar(co.name, co.logo_url), text, C_.el("span", { className: "pill " + (subActive(co) || co.event_credits ? "pill-approved" : "pill-hidden") }, plan));
+      const free = Math.max(0, freeEvents - (co.events_created || 0));
+      const plan = subActive(co) ? "Monthly until " + C_.fmtDate(co.subscription_until)
+        : free ? C_.plural(free, "free event", "free events") + " left"
+        : co.event_credits ? C_.plural(co.event_credits, "credit", "credits") : "Needs monthly plan";
+      row.append(logoAvatar(co.name, co.logo_url), text, C_.el("span", { className: "pill " + (subActive(co) || free || co.event_credits ? "pill-approved" : "pill-pending") }, plan));
       if (co.status === "hidden") row.append(C_.el("span", { className: "pill pill-hidden" }, "Paused"));
       const upd = (patch, msg) => async () => {
         const { error } = await C_.db.from("coordinators").update(patch).eq("id", co.id);
@@ -559,7 +570,7 @@
       if (/PAYMENT_REQUIRED|COORDINATOR_PROFILE_REQUIRED/.test(raw)) {
         await loadAll();
         if (/COORDINATOR_PROFILE_REQUIRED/.test(raw)) return openCoordEditor(() => openEventEditor(null));
-        err.textContent = "Choose a plan to create this event. Your details are kept, so pick a plan from your account and come back.";
+        err.textContent = "Your free events are used up. Start the monthly plan from your account page to create more events.";
       } else err.textContent = C_.friendlyError(ex);
       C_.show("event-error");
     } finally {
