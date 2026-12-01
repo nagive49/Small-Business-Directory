@@ -94,6 +94,14 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Advertising inquiries:** the **Advertise with us** page (linked at the bottom of the directory) has a contact form. Messages show in the **Advertising inquiries** panel at the top of your account page, with a "new" count. Tap their email or phone to reply, then **Mark handled**. You won't get an email when one arrives, so check your account page now and then. Prices on that page are set in `advertising` in `config.js`. Ready-to-send sales messages are in `SALES-MESSAGES.md`.
 - **Visitor stats:** the **Visitor stats** panel at the top of your account page shows visitors, plus how often each listing was seen and how many people tapped Facebook, called or asked for directions. Owners see their own numbers on their account page. No names, emails, IP addresses or cookies are collected, just a random ID kept in each visitor's browser so repeat visits aren't double-counted.
 
+## Events & markets
+
+- **Coordinators** list events at **Events & markets → + List your event**. They sign in the same way and don't need a business listing. New events wait in **Admin: events → Waiting for review**. Tap **Approve** to put one on the Events page.
+- **Vendors** tap **Apply as a vendor** on an event. If they don't have a business listing yet, they create one first and then go straight back to the application. They see the coordinator's answer (and any note, like a booth number) under **Your vendor applications**.
+- **Managing an event:** coordinators tap **Manage** to accept, waitlist or decline applications, email all accepted vendors at once, copy the application link to share, and **Find vendors**: invite directory businesses and copy a ready-made Facebook message.
+- **Food permits:** each event shows the health department for its county. The **Food vendor permits** page (`permits.html`) lists Elkhart and nearby counties, with links and phone numbers. To update a county's info or add a county, edit `healthDepartments` in `config.js`. Rules change, so check those links once or twice a year.
+- **No email alerts yet:** coordinators and vendors see new applications and decisions when they sign in. They don't get an email.
+
 ## Updating the database
 
 When new features need database changes, `supabase/setup.sql` is updated. Run the **whole file** again in the SQL Editor. It's safe to re-run, and it keeps your listings, photos and admins.

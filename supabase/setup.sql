@@ -321,6 +321,368 @@ revoke execute on function public.site_stats(int) from public, anon;
 grant execute on function public.business_stats(int) to authenticated;
 grant execute on function public.site_stats(int) to authenticated;
 
+-- ---------- Events & markets ----------
+-- Coordinators list events (table "markets"; "events" holds visitor stats) (approved by an admin before they're public).
+-- Vendors apply with one of their business listings; coordinators accept,
+-- waitlist or decline, and can invite directory businesses to apply.
+
+create table if not exists public.markets (
+  id                uuid primary key default gen_random_uuid(),
+  status            text not null default 'pending'
+                    check (status in ('pending', 'approved', 'hidden')),
+  coordinator_email text,            -- who manages it; never shown publicly
+  title             text not null check (length(trim(title)) > 0),
+  description       text,
+  start_date        date not null,
+  end_date          date,
+  hours             text,
+  location_name     text,
+  address           text,
+  town              text,
+  county            text,
+  vendor_fee        text,
+  spots             int check (spots is null or spots >= 0),
+  deadline          date,            -- last day to apply
+  looking_for       text,            -- kinds of vendors wanted
+  food_vendors      boolean not null default true,
+  accepting         boolean not null default true,
+  facebook          text,            -- event page link
+  cover_url         text,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+
+create index if not exists markets_coordinator_idx on public.markets (lower(coordinator_email));
+create index if not exists markets_start_idx on public.markets (start_date);
+
+create or replace function public.local_today()
+returns date language sql stable as $$
+  select (now() at time zone 'America/Indiana/Indianapolis')::date
+$$;
+
+create or replace function public.is_event_coordinator(p_event uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.markets e
+                 where e.id = p_event and lower(e.coordinator_email) = public.current_email())
+$$;
+
+create or replace function public.owns_business(p_business uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.businesses b
+                 where b.id = p_business and lower(b.owner_email) = public.current_email())
+$$;
+
+create or replace function public.business_is_live(p_business uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.businesses b where b.id = p_business and b.status = 'approved')
+$$;
+
+-- Open for applications: approved, accepting, not past the deadline or the event
+create or replace function public.event_open(p_event uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.markets e
+                 where e.id = p_event and e.status = 'approved' and e.accepting
+                   and (e.deadline is null or e.deadline >= public.local_today())
+                   and coalesce(e.end_date, e.start_date) >= public.local_today())
+$$;
+
+create or replace function public.protect_event_fields()
+returns trigger language plpgsql set search_path = public as $$
+declare
+  privileged boolean := current_user not in ('anon', 'authenticated') or public.is_admin();
+begin
+  if tg_op = 'INSERT' then
+    if not privileged then
+      new.status := 'pending';
+      new.coordinator_email := public.current_email();
+    end if;
+    new.created_at := now();
+  else
+    if not privileged then
+      new.status := old.status;
+      new.coordinator_email := old.coordinator_email;
+    end if;
+    new.id := old.id;
+    new.created_at := old.created_at;
+  end if;
+  new.coordinator_email := nullif(lower(trim(new.coordinator_email)), '');
+  if new.end_date is not null and new.end_date < new.start_date then
+    new.end_date := new.start_date;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists markets_protect on public.markets;
+create trigger markets_protect
+  before insert or update on public.markets
+  for each row execute function public.protect_event_fields();
+
+alter table public.markets enable row level security;
+
+drop policy if exists "coordinators and admins read events" on public.markets;
+create policy "coordinators and admins read events" on public.markets
+  for select to authenticated
+  using (lower(coordinator_email) = public.current_email() or public.is_admin());
+
+drop policy if exists "signed-in users create events" on public.markets;
+create policy "signed-in users create events" on public.markets
+  for insert to authenticated with check (public.current_email() <> '');
+
+drop policy if exists "coordinators and admins update events" on public.markets;
+create policy "coordinators and admins update events" on public.markets
+  for update to authenticated
+  using (lower(coordinator_email) = public.current_email() or public.is_admin())
+  with check (lower(coordinator_email) = public.current_email() or public.is_admin());
+
+drop policy if exists "coordinators and admins delete events" on public.markets;
+create policy "coordinators and admins delete events" on public.markets
+  for delete to authenticated
+  using (lower(coordinator_email) = public.current_email() or public.is_admin());
+
+revoke all on public.markets from anon;
+grant select, insert, update, delete on public.markets to authenticated;
+
+-- Public list: approved events that haven't ended. No coordinator email.
+drop view if exists public.upcoming_events;
+create view public.upcoming_events as
+  select id, title, description, start_date, end_date, hours, location_name, address,
+         town, county, vendor_fee, spots, deadline, looking_for, food_vendors,
+         facebook, cover_url, updated_at,
+         public.event_open(id) as open_for_applications
+  from public.markets
+  where status = 'approved'
+    and coalesce(end_date, start_date) >= public.local_today();
+
+grant select on public.upcoming_events to anon, authenticated;
+
+-- Vendor applications
+create table if not exists public.applications (
+  id               uuid primary key default gen_random_uuid(),
+  event_id         uuid not null references public.markets (id) on delete cascade,
+  business_id      uuid not null references public.businesses (id) on delete cascade,
+  applicant_email  text,
+  products         text check (products is null or length(products) <= 1000),
+  message          text check (message is null or length(message) <= 2000),
+  sells_food       boolean not null default false,
+  permit_status    text check (permit_status is null or permit_status in ('have', 'applying', 'unsure', 'not_needed')),
+  needs_power      boolean not null default false,
+  status           text not null default 'pending'
+                   check (status in ('pending', 'accepted', 'waitlist', 'declined', 'withdrawn')),
+  coordinator_note text check (coordinator_note is null or length(coordinator_note) <= 1000),
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  unique (event_id, business_id)
+);
+
+create index if not exists applications_event_idx on public.applications (event_id);
+create index if not exists applications_applicant_idx on public.applications (lower(applicant_email));
+
+-- Applicants edit their answers and can withdraw (or re-apply after
+-- withdrawing). Coordinators set the status and a note. Nobody can move
+-- an application to a different event or business.
+create or replace function public.protect_application_fields()
+returns trigger language plpgsql set search_path = public as $$
+declare
+  privileged   boolean := current_user not in ('anon', 'authenticated') or public.is_admin();
+  coord        boolean;
+  is_applicant boolean;
+begin
+  if tg_op = 'INSERT' then
+    if not privileged then
+      new.applicant_email := public.current_email();
+      new.status := 'pending';
+      new.coordinator_note := null;
+    end if;
+    new.created_at := now();
+    new.updated_at := now();
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.event_id := old.event_id;
+  new.business_id := old.business_id;
+  new.created_at := old.created_at;
+  if not privileged then
+    new.applicant_email := old.applicant_email;
+    coord := public.is_event_coordinator(old.event_id);
+    is_applicant := lower(old.applicant_email) = public.current_email();
+    if not coord then
+      new.coordinator_note := old.coordinator_note;
+    end if;
+    if not is_applicant then
+      new.products := old.products;
+      new.message := old.message;
+      new.sells_food := old.sells_food;
+      new.permit_status := old.permit_status;
+      new.needs_power := old.needs_power;
+    end if;
+    if new.status is distinct from old.status then
+      if coord and old.status <> 'withdrawn'
+         and new.status in ('pending', 'accepted', 'waitlist', 'declined') then
+        null;  -- coordinator decision
+      elsif is_applicant and (new.status = 'withdrawn'
+            or (old.status = 'withdrawn' and new.status = 'pending')) then
+        null;  -- applicant withdraws or re-applies
+      else
+        new.status := old.status;
+      end if;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists applications_protect on public.applications;
+create trigger applications_protect
+  before insert or update on public.applications
+  for each row execute function public.protect_application_fields();
+
+alter table public.applications enable row level security;
+
+drop policy if exists "applicants coordinators admins read applications" on public.applications;
+create policy "applicants coordinators admins read applications" on public.applications
+  for select to authenticated
+  using (lower(applicant_email) = public.current_email()
+         or public.is_event_coordinator(event_id) or public.is_admin());
+
+drop policy if exists "owners apply to open events" on public.applications;
+create policy "owners apply to open events" on public.applications
+  for insert to authenticated
+  with check (public.owns_business(business_id) and public.event_open(event_id));
+
+drop policy if exists "applicants coordinators admins update applications" on public.applications;
+create policy "applicants coordinators admins update applications" on public.applications
+  for update to authenticated
+  using (lower(applicant_email) = public.current_email()
+         or public.is_event_coordinator(event_id) or public.is_admin());
+
+drop policy if exists "admins delete applications" on public.applications;
+create policy "admins delete applications" on public.applications
+  for delete to authenticated using (public.is_admin());
+
+revoke all on public.applications from anon;
+grant select, insert, update, delete on public.applications to authenticated;
+
+-- Invitations from coordinators to directory businesses
+create table if not exists public.invitations (
+  id          uuid primary key default gen_random_uuid(),
+  event_id    uuid not null references public.markets (id) on delete cascade,
+  business_id uuid not null references public.businesses (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  unique (event_id, business_id)
+);
+
+alter table public.invitations enable row level security;
+
+drop policy if exists "coordinators invite live businesses" on public.invitations;
+create policy "coordinators invite live businesses" on public.invitations
+  for insert to authenticated
+  with check (public.is_event_coordinator(event_id) and public.event_open(event_id)
+              and public.business_is_live(business_id));
+
+drop policy if exists "coordinators owners admins read invitations" on public.invitations;
+create policy "coordinators owners admins read invitations" on public.invitations
+  for select to authenticated
+  using (public.is_event_coordinator(event_id) or public.owns_business(business_id) or public.is_admin());
+
+drop policy if exists "coordinators admins delete invitations" on public.invitations;
+create policy "coordinators admins delete invitations" on public.invitations
+  for delete to authenticated
+  using (public.is_event_coordinator(event_id) or public.is_admin());
+
+revoke all on public.invitations from anon;
+grant select, insert, delete on public.invitations to authenticated;
+
+-- Coordinator's view of applications, with the vendor's listing details
+drop function if exists public.event_applications(uuid);
+create function public.event_applications(p_event uuid)
+returns table (id uuid, status text, products text, message text, sells_food boolean,
+               permit_status text, needs_power boolean, coordinator_note text,
+               applicant_email text, created_at timestamptz, business_id uuid,
+               business_name text, category text, town text, facebook text,
+               phone text, logo_url text)
+language sql stable security definer set search_path = public as $$
+  select a.id, a.status, a.products, a.message, a.sells_food, a.permit_status,
+         a.needs_power, a.coordinator_note, a.applicant_email, a.created_at,
+         b.id, b.name, b.category, b.town, b.facebook, b.phone, b.logo_url
+  from public.applications a
+  join public.businesses b on b.id = a.business_id
+  where a.event_id = p_event
+    and (public.is_event_coordinator(p_event) or public.is_admin())
+  order by a.created_at
+$$;
+
+-- A vendor's own applications, with event details
+drop function if exists public.my_applications();
+create function public.my_applications()
+returns table (id uuid, event_id uuid, status text, coordinator_note text, products text,
+               message text, sells_food boolean, permit_status text, needs_power boolean,
+               created_at timestamptz, business_id uuid, business_name text,
+               event_title text, start_date date, end_date date, town text, county text,
+               event_open boolean)
+language sql stable security definer set search_path = public as $$
+  select a.id, a.event_id, a.status, a.coordinator_note, a.products, a.message,
+         a.sells_food, a.permit_status, a.needs_power, a.created_at,
+         b.id, b.name, e.title, e.start_date, e.end_date, e.town, e.county,
+         public.event_open(e.id)
+  from public.applications a
+  join public.businesses b on b.id = a.business_id
+  join public.markets e on e.id = a.event_id
+  where lower(a.applicant_email) = public.current_email()
+  order by e.start_date
+$$;
+
+-- Invitations to a vendor's businesses for events still open, not yet applied to
+drop function if exists public.my_invitations();
+create function public.my_invitations()
+returns table (id uuid, event_id uuid, business_id uuid, business_name text,
+               event_title text, start_date date, end_date date, town text, deadline date)
+language sql stable security definer set search_path = public as $$
+  select i.id, i.event_id, b.id, b.name, e.title, e.start_date, e.end_date, e.town, e.deadline
+  from public.invitations i
+  join public.businesses b on b.id = i.business_id
+  join public.markets e on e.id = i.event_id
+  where lower(b.owner_email) = public.current_email()
+    and public.event_open(e.id)
+    and not exists (select 1 from public.applications a
+                    where a.event_id = i.event_id and a.business_id = i.business_id)
+  order by e.start_date
+$$;
+
+-- Application counts per event, for coordinators' and admins' lists
+drop function if exists public.event_application_counts();
+create function public.event_application_counts()
+returns table (event_id uuid, pending bigint, accepted bigint, total bigint)
+language sql stable security definer set search_path = public as $$
+  select a.event_id,
+         count(*) filter (where a.status = 'pending'),
+         count(*) filter (where a.status = 'accepted'),
+         count(*) filter (where a.status <> 'withdrawn')
+  from public.applications a
+  where public.is_event_coordinator(a.event_id) or public.is_admin()
+  group by a.event_id
+$$;
+
+grant execute on function public.local_today() to anon, authenticated;
+grant execute on function public.event_open(uuid) to anon, authenticated;
+revoke execute on function public.is_event_coordinator(uuid) from public, anon;
+revoke execute on function public.owns_business(uuid) from public, anon;
+revoke execute on function public.business_is_live(uuid) from public, anon;
+grant execute on function public.business_is_live(uuid) to authenticated;
+grant execute on function public.is_event_coordinator(uuid) to authenticated;
+grant execute on function public.owns_business(uuid) to authenticated;
+revoke execute on function public.event_applications(uuid) from public, anon;
+revoke execute on function public.my_applications() from public, anon;
+revoke execute on function public.my_invitations() from public, anon;
+revoke execute on function public.event_application_counts() from public, anon;
+grant execute on function public.event_applications(uuid) to authenticated;
+grant execute on function public.my_applications() to authenticated;
+grant execute on function public.my_invitations() to authenticated;
+grant execute on function public.event_application_counts() to authenticated;
+
 -- ---------- Photo storage ----------
 -- Public bucket; each signed-in user may only upload into their own folder.
 

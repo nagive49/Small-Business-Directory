@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Events &amp; Markets</title>
+  <meta name="description" content="Upcoming markets and events for local small businesses and vendors in Elkhart County.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header site-header-small">
+    <div class="wrap">
+      <a class="back-link" href="./">← Back to the directory</a>
+      <h1>Events &amp; markets</h1>
+      <p class="tagline">Upcoming markets and events looking for local vendors, and the places to find your favorite small businesses in person.</p>
+      <div class="header-actions">
+        <a class="btn btn-primary" href="account.html?new-event=1">+ List your event</a>
+        <a class="btn btn-ghost" href="permits.html">Food vendor permits</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="filters events-filters">
+      <label class="search">
+        <span class="visually-hidden">Search events</span>
+        <input id="event-search" type="search" placeholder="Search events or towns…" autocomplete="off">
+      </label>
+      <label class="inline-check"><input type="checkbox" id="only-open"> Only events accepting vendors</label>
+    </div>
+    <p id="event-count" class="result-count" aria-live="polite"></p>
+    <section id="event-list" class="event-list" aria-label="Events"></section>
+    <p id="event-empty" class="empty" hidden>No upcoming events yet. Organizing one? <a href="account.html?new-event=1">List it here for free.</a></p>
+    <p id="event-error" class="empty" hidden></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="footer-links">
+        <a href="./">Business directory</a>
+        <a href="permits.html">Food vendor permits</a>
+        <a href="advertise.html">Advertise with us</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="events.js"></script>
+</body>
+</html>

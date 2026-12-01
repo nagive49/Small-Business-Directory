@@ -25,7 +25,12 @@
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }
-  function hideEditors() { show("editor", false); show("sponsor-editor", false); }
+  const Events = () => window.AccountEvents;
+  function hideEditors() {
+    show("editor", false);
+    show("sponsor-editor", false);
+    if (Events()) Events().hide();
+  }
 
   function notify(msg, kind = "ok") {
     const s = $("status");
@@ -102,6 +107,7 @@
     if (!user) {
       show("whoami", false);
       show("signin");
+      if (Events()) Events().onSignedOut();
       return;
     }
     $("whoami-email").textContent = user.email;
@@ -115,8 +121,12 @@
     }
     await loadListings();
 
+    // Arrived from "Apply as a vendor" or "List your event"?
+    if (Events() && (await Events().handleIntent())) return;
+
     const mine = myListings();
-    if (!mine.length && !isAdmin) {
+    // New people start by creating their listing, unless they're here to run events
+    if (!mine.length && !isAdmin && !(Events() && (await Events().hasEvents()))) {
       openEditor(null);
     } else {
       showDashboard();
@@ -260,6 +270,7 @@
   function showDashboard() {
     hideEditors();
     show("dashboard");
+    if (Events()) Events().onDashboard();
     const mine = myListings();
     $("mine-list").replaceChildren(...mine.map((b) => listingRow(b, true)));
     show("mine-empty", !mine.length && !isAdmin);
@@ -455,6 +466,8 @@
         ? "Thanks! Your listing was submitted. We'll review it soon, and you can come back here any time to update it."
         : `Saved. ${saved.status === "approved" ? "Your changes are live on the directory." : ""}`);
       await loadListings();
+      // Was this listing created so they could apply to an event? Go back to it.
+      if (!editing && Events() && (await Events().resumeApply())) return;
       showDashboard();
     } catch (err) {
       errBox.textContent = friendlyError(err);
@@ -667,6 +680,18 @@
     showDashboard();
     notify(`${editingSponsor.name} was removed.`);
   }
+
+  // ---------- Shared with account-events.js ----------
+  window.AccountCore = {
+    get db() { return db; },
+    get user() { return user; },
+    get isAdmin() { return isAdmin; },
+    $, el, show, notify, friendlyError, fmtDate, plural, initials, cleanUrl, toDateInput,
+    uploadImage, showDashboard, hideEditors,
+    myListings: () => myListings(),
+    reloadListings: () => loadListings(),
+    openListingEditor: (b) => openEditor(b || null),
+  };
 
   // ---------- Events ----------
   function bindEvents() {

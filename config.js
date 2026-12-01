@@ -37,6 +37,47 @@ window.DIRECTORY_CONFIG = {
     foundingOffer: "Founding sponsors: the first two sponsors get $50/month, locked in for a full year.",
   },
 
+  // Food permit info for events, shown on permits.html and on each event.
+  // Rules change, so pages always tell vendors to confirm with the county.
+  healthDepartments: [
+    {
+      county: "Elkhart",
+      name: "Elkhart County Health Department",
+      url: "https://health.elkhartcounty.com/en/environmental-health/about-environmental-health/food-service-inspection/",
+      formsUrl: "https://health.elkhartcounty.com/en/environmental-health/about-environmental-health/enivronmental-health-forms/",
+      phone: "574-971-4600",
+      note: "Food vendors apply for a temporary food license at least 30 days before the event (at least 11 days ahead to avoid late fees). Event coordinators file a separate Temporary Event Coordinator application at least 30 days ahead. Food questions: call weekdays 8–10 a.m.",
+    },
+    {
+      county: "St. Joseph",
+      name: "St. Joseph County Department of Health",
+      url: "https://www.in.gov/localhealth/stjosephcounty/food-services-and-pool-program/food-services",
+      phone: "574-235-9750",
+      note: "Temporary food permit applications are due at least 7 days before the event. Coordinators submit a Temporary Event Plan.",
+    },
+    {
+      county: "Kosciusko",
+      name: "Kosciusko County Health Department",
+      url: "https://www.in.gov/localhealth/kosciuskocounty/environmental-health-services/food-establishments/",
+      phone: "574-372-2349",
+      note: "Temporary (daily) food licenses are required for events. Call to confirm deadlines and fees.",
+    },
+    {
+      county: "LaGrange",
+      name: "LaGrange County Health Department",
+      url: "https://www.in.gov/localhealth/lagrangecounty/links",
+      phone: "260-499-4192",
+      note: "Call the Food program to ask about temporary event permits.",
+    },
+    {
+      county: "Noble",
+      name: "Noble County Health Department",
+      url: "https://www.in.gov/localhealth/noblecounty/food-and-consumer-safety",
+      phone: "260-636-2191",
+      note: "Temporary event permit applications are due 14 days before the event; late fees apply after that.",
+    },
+  ],
+
   // Categories owners can pick from
   categories: [
     "Food & Drink",
