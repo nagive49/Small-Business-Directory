@@ -40,13 +40,14 @@
   }
 
   function renderEvent(e) {
-    const card = el("article", { className: "event-card", id: "event-" + e.id });
+    const card = el("article", { className: "event-card" + (e.featured ? " event-featured" : ""), id: "event-" + e.id });
 
     const cover = el("div", { className: "event-cover" });
     const start = parseDay(e.start_date);
     const badge = el("div", { className: "date-badge" });
     badge.append(el("span", { className: "date-month" }, fmt(start, { month: "short" })), el("span", { className: "date-day" }, String(start.getDate())));
     cover.append(badge);
+    if (e.featured) cover.append(el("span", { className: "featured-badge" }, "⭐ Featured"));
     const coverSrc = safeUrl(e.cover_url);
     if (coverSrc) {
       const img = el("img", { src: coverSrc, alt: "", loading: "lazy" });
@@ -135,7 +136,8 @@
       if (!db) throw new Error("not configured");
       const { data, error } = await db.from("upcoming_events").select("*").order("start_date");
       if (error) throw error;
-      events = data || [];
+      // Promoted events first, then by date
+      events = (data || []).sort((a, b) => (b.featured === true) - (a.featured === true) || a.start_date.localeCompare(b.start_date));
     } catch (err) {
       console.error(err);
       $("event-error").textContent = "Sorry, events couldn't be loaded right now.";

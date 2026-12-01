@@ -46,6 +46,10 @@ window.DIRECTORY_CONFIG = {
     freeEvents: 2,
     monthly: "$10/month",
     monthlyPaymentUrl: "",
+    // Event advertising: promoted events show first and on the home page
+    eventPromo: "$5",
+    eventPromoLength: "1 month",
+    eventPromoPaymentUrl: "",
   },
 
   // Food permit info for events, shown on permits.html and on each event.

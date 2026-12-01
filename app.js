@@ -388,6 +388,27 @@
     if (stats.firstToday("sponsor:" + sp.id)) stats.record("sponsor_view", null, sp.id);
   }
 
+  // ---------- Featured (paid) events strip ----------
+  async function showFeaturedEvents(db) {
+    if (!db) return;
+    const { data, error } = await db.from("upcoming_events").select("*").eq("featured", true).order("start_date");
+    if (error || !data || !data.length) return;
+    const parseDay = (s) => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+    $("featured-events-list").replaceChildren(...data.map((e) => {
+      const a = el("a", { className: "featured-event", href: "events.html#event-" + e.id });
+      const d = parseDay(e.start_date);
+      const badge = el("span", { className: "fe-date" });
+      badge.append(el("span", { className: "date-month" }, d.toLocaleDateString(undefined, { month: "short" })), el("span", { className: "date-day" }, String(d.getDate())));
+      const text = el("span", { className: "fe-text" });
+      text.append(el("strong", {}, e.title));
+      text.append(el("span", {}, [e.hours, e.town].filter(Boolean).join(" · ")));
+      if (e.host_name) text.append(el("span", { className: "fe-host" }, "Hosted by " + e.host_name));
+      a.append(badge, text);
+      return a;
+    }));
+    $("featured-events").hidden = false;
+  }
+
   // ---------- Loading listings ----------
   // Live listings from the accounts database, when it's set up
   async function loadFromDatabase() {
@@ -450,6 +471,7 @@
     update();
     stats.record("visit");
     showSponsor(stats.db).catch((err) => console.warn("Sponsor banner:", err));
+    showFeaturedEvents(stats.db).catch((err) => console.warn("Featured events:", err));
     // Send any waiting counts before the visitor leaves or switches apps
     document.addEventListener("visibilitychange", () => { if (document.hidden) stats.flush(); });
     window.addEventListener("pagehide", () => stats.flush());

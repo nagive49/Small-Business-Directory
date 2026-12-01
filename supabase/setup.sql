@@ -508,7 +508,9 @@ create table if not exists public.markets (
   updated_at        timestamptz not null default now()
 );
 
-alter table public.markets add column if not exists billing text;  -- free / credit / subscription
+alter table public.markets add column if not exists billing text;  -- free / free_trial / credit / subscription
+-- Paid event advertising: shown first and on the directory home page until this date
+alter table public.markets add column if not exists featured_until timestamptz;
 
 create index if not exists markets_coordinator_idx on public.markets (lower(coordinator_email));
 create index if not exists markets_start_idx on public.markets (start_date);
@@ -554,6 +556,7 @@ begin
       new.status := 'pending';
       new.coordinator_email := public.current_email();
       new.billing := public.claim_event_slot();
+      new.featured_until := null;
     end if;
     new.created_at := now();
   else
@@ -561,6 +564,7 @@ begin
       new.status := old.status;
       new.coordinator_email := old.coordinator_email;
       new.billing := old.billing;
+      new.featured_until := old.featured_until;
     end if;
     new.id := old.id;
     new.created_at := old.created_at;
@@ -611,7 +615,8 @@ create view public.upcoming_events as
          m.address, m.town, m.county, m.vendor_fee, m.spots, m.deadline, m.looking_for,
          m.food_vendors, m.facebook, m.cover_url, m.updated_at,
          public.event_open(m.id) as open_for_applications,
-         c.id as host_id, c.name as host_name, c.logo_url as host_logo
+         c.id as host_id, c.name as host_name, c.logo_url as host_logo,
+         coalesce(m.featured_until > now(), false) as featured
   from public.markets m
   left join public.coordinators c
     on lower(c.owner_email) = lower(m.coordinator_email) and c.status = 'active'

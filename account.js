@@ -21,7 +21,7 @@
   let editingSponsor = null;
   let sponsorLogo = { url: "" };
   let inquiries = [];
-  const INTEREST = { featured: "Featured listing", sponsor: "Sponsorship", unsure: "Not sure yet", coordinator: "Coordinator plan" };
+  const INTEREST = { featured: "Featured listing", sponsor: "Sponsorship", unsure: "Not sure yet", coordinator: "Coordinator (plan or promotion)" };
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }

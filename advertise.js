@@ -12,6 +12,9 @@
   $("featured-note").textContent = plan("featured").note || "";
   $("sponsor-price").textContent = plan("sponsor").price || "";
   $("sponsor-note").textContent = plan("sponsor").note || "";
+  const cp = config.coordinatorPricing || {};
+  $("promo-price").textContent = cp.eventPromo || "$5";
+  $("promo-note").textContent = "for " + (cp.eventPromoLength || "1 month");
   if (ad.foundingOffer) {
     $("founding-offer").textContent = ad.foundingOffer;
     $("founding-offer").hidden = false;

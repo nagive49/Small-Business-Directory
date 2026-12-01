@@ -198,6 +198,7 @@
           .filter(Boolean).join(" · ") || C_.plural(Number(n.total), "application", "applications")));
     }
     row.append(dateBadge(ev.start_date), text, C_.el("span", { className: "pill pill-" + ev.status }, EVENT_STATUS[ev.status]));
+    if (isPromoted(ev)) row.append(C_.el("span", { className: "pill pill-featured" }, "⭐ Promoted until " + C_.fmtDate(ev.featured_until)));
     row.append(button("Manage", "btn-outline", () => openManage(ev)));
     row.append(button("Edit", "btn-outline", () => openEventEditor(ev)));
     if (adminView && ev.status === "pending") {
@@ -502,6 +503,7 @@
     if (!ev && !f.elements.county.value) f.elements.county.value = (config.healthDepartments || [])[0] ? config.healthDepartments[0].county : "";
     f.elements.status.value = (ev && ev.status) || "approved";
     f.elements.coordinator_email.value = (ev && ev.coordinator_email) || "";
+    f.elements.featured_until.value = ev && isPromoted(ev) ? C_.toDateInput(new Date(ev.featured_until)) : "";
 
     $("event-editor-title").textContent = ev ? "Edit " + ev.title : "Create an event";
     $("event-editor-intro").textContent = ev
@@ -547,6 +549,7 @@
     if (C_.isAdmin) {
       row.status = f.elements.status.value;
       row.coordinator_email = v("coordinator_email").toLowerCase() || null;
+      row.featured_until = v("featured_until") ? new Date(v("featured_until") + "T23:59:59").toISOString() : null;
     }
 
     const btn = $("event-save");
@@ -587,6 +590,38 @@
     C().notify(`${editingEvent.title} was deleted.`);
   }
 
+  const isPromoted = (ev) => !!(ev && ev.featured_until && new Date(ev.featured_until) > new Date());
+
+  function renderPromoBox(open) {
+    const C_ = C();
+    const pr = pricing();
+    const box = $("promo-box");
+    box.replaceChildren();
+    if (isPromoted(managing)) {
+      box.append(C_.el("p", {}, "✅ Promoted until " + C_.fmtDate(managing.featured_until) + ". Your event shows first on the Events page and in “Featured events” on the directory home page."));
+      return;
+    }
+    if (!open || managing.status !== "approved") {
+      box.append(C_.el("p", { className: "muted" }, managing.status === "approved"
+        ? "Promotion is for upcoming events that are open to vendors or shoppers."
+        : "Once your event is approved, you can promote it here."));
+      if (managing.status !== "approved") return;
+    }
+    box.append(C_.el("p", {}, `Get more vendors and shoppers: for ${pr.eventPromo || "$5"}, your event shows first on the Events page with a ⭐ badge and in “Featured events” at the top of the directory for ${pr.eventPromoLength || "1 month"}.`));
+    const row = C_.el("div", { className: "form-actions" });
+    if (pr.eventPromoPaymentUrl) row.append(C_.el("a", { className: "btn btn-sm btn-primary", href: pr.eventPromoPaymentUrl, target: "_blank", rel: "noopener" }, "Pay " + (pr.eventPromo || "")));
+    row.append(button(pr.eventPromoPaymentUrl ? "I've paid" : "Request promotion", pr.eventPromoPaymentUrl ? "btn-outline" : "btn-primary", async () => {
+      const name = (myCoord && myCoord.name) || managing.title;
+      const { error } = await C_.db.from("inquiries").insert({
+        name, business: name, contact: me(), interest: "coordinator",
+        message: (pr.eventPromoPaymentUrl ? "I paid to promote: " : "I'd like to promote: ") + managing.title + " (" + dateRange(managing.start_date, managing.end_date) + ")",
+      });
+      if (error) return C_.notify("Couldn't send: " + C_.friendlyError(error), "error");
+      C_.notify(pr.eventPromoPaymentUrl ? "Thanks! We'll turn on your promotion shortly." : "Thanks! We'll be in touch about payment, then turn on your promotion.");
+    }));
+    box.append(row);
+  }
+
   // ---------- Manage an event ----------
   async function openManage(ev) {
     const C_ = C();
@@ -610,6 +645,7 @@
     $("manage-status-note").textContent = note;
     C_.show("manage-status-note", !!note);
     C_.show("find-closed", !open);
+    renderPromoBox(open || (ev.status === "approved" && !ended));
     $("manage-copy-link").disabled = !open;
     $("event-manage").scrollIntoView({ block: "start" });
 
@@ -1012,6 +1048,15 @@
     }
 
     $("manage-back").addEventListener("click", () => C().showDashboard());
+    $("event-feature-month").addEventListener("click", () => {
+      const input = $("event-form").elements.featured_until;
+      const today = new Date();
+      const cur = input.value ? new Date(input.value + "T12:00:00") : null;
+      const next = new Date(cur && cur > today ? cur : today);
+      next.setMonth(next.getMonth() + 1);
+      input.value = C().toDateInput(next);
+    });
+    $("event-feature-clear").addEventListener("click", () => { $("event-form").elements.featured_until.value = ""; });
     $("manage-edit").addEventListener("click", () => openEventEditor(managing));
     $("manage-copy-link").addEventListener("click", () => copyText(applyLink(managing.id), "Application link copied. Share it with vendors or in Facebook groups."));
     for (const t of document.querySelectorAll("[data-app-filter]")) {

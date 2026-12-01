@@ -316,6 +316,12 @@
               <option value="hidden">Hidden</option>
             </select>
           </label>
+          <label for="event-featured-until">Promoted until <span class="muted">(paid event advertising: shown first and on the home page)</span></label>
+          <div class="featured-row">
+            <input id="event-featured-until" name="featured_until" type="date">
+            <button type="button" id="event-feature-month" class="btn btn-outline">+1 month</button>
+            <button type="button" id="event-feature-clear" class="link-button">Not promoted</button>
+          </div>
           <label>Coordinator's login email <span class="muted">(this person manages the event)</span>
             <input name="coordinator_email" type="email" inputmode="email">
           </label>
@@ -343,6 +349,11 @@
           <a id="manage-email-accepted" class="btn btn-outline" hidden>Email accepted vendors</a>
           <button id="manage-group" type="button" class="btn btn-primary">Vendor group chat</button>
         </div>
+      </div>
+
+      <div class="panel" id="manage-promo">
+        <h2>⭐ Promote this event</h2>
+        <div id="promo-box" class="plan-box promo-box"></div>
       </div>
 
       <div class="panel" id="manage-permits">
