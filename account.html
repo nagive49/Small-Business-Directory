@@ -174,6 +174,16 @@
         <div id="admin-list" class="biz-list"></div>
         <p id="admin-empty" class="muted" hidden>Nothing here.</p>
       </div>
+      <div id="email-settings" class="panel">
+        <h2>Email settings</h2>
+        <p class="muted">We'll email <strong id="email-settings-address"></strong> when something needs your attention.</p>
+        <label class="inline-check"><input type="checkbox" id="pref-messages"> New messages (sent a few minutes later, and only if you haven't read them)</label>
+        <label class="inline-check"><input type="checkbox" id="pref-updates"> Applications, invitations, approvals and other updates</label>
+        <div id="email-admin" class="email-admin" hidden>
+          <p id="email-status" class="muted small"></p>
+          <button id="email-test" type="button" class="btn btn-sm btn-outline">Send me a test email</button>
+        </div>
+      </div>
     </section>
 
     <!-- Coordinator page editor -->

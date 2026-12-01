@@ -6,7 +6,7 @@ It's a simple website with no server, database, or monthly cost. The whole busin
 
 ## Business accounts
 
-Owners can sign in, update their own listing (photos, hours, prices, details) and submit new businesses for your approval. To turn this on, follow **[SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)**. Until then, the site uses the spreadsheet list described below.
+Owners can sign in, update their own listing (photos, hours, prices, details) and submit new businesses for your approval. To turn this on, follow **[SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md)**. For email notifications, follow **[SETUP-EMAIL.md](SETUP-EMAIL.md)**. Until then, the site uses the spreadsheet list described below.
 
 ## How it works
 

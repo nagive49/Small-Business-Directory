@@ -100,7 +100,6 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Vendors** tap **Apply as a vendor** on an event. If they don't have a business listing yet, they create one first and then go straight back to the application. They see the coordinator's answer (and any note, like a booth number) under **Your vendor applications**.
 - **Managing an event:** coordinators tap **Manage** to accept, waitlist or decline applications, email all accepted vendors at once, copy the application link to share, and **Find vendors**: invite directory businesses and copy a ready-made Facebook message.
 - **Food permits:** each event shows the health department for its county. The **Food vendor permits** page (`permits.html`) lists Elkhart and nearby counties, with links and phone numbers. To update a county's info or add a county, edit `healthDepartments` in `config.js`. Rules change, so check those links once or twice a year.
-- **No email alerts yet:** coordinators and vendors see new applications and decisions when they sign in. They don't get an email.
 
 ## Coordinators: pages, plans, messages and permits
 
@@ -113,7 +112,7 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Messages:** coordinators can message any directory business, and anyone can message a coordinator (from their page or an event's **Message host** button). Email addresses are never shown. Unread messages show under **Messages** in the account page.
 - **Vendor group chat:** each event has one, opened from **Manage → Vendor group chat**. Accepted vendors are added automatically, and removed if they withdraw or are declined. **Send permit info to the vendor group** posts the county health department's permit link, forms, phone and deadline note.
 - **Food permits:** food vendors upload a photo or PDF of their permit from **Your vendor applications**. Files are private: only that vendor, that event's coordinator and admins can open them. The **Food permits** box on the Manage screen shows how many accepted food vendors are covered.
-- **No email alerts:** people see new messages and decisions when they sign in.
+- **Email alerts:** once set up (see **[SETUP-EMAIL.md](SETUP-EMAIL.md)**), people get emails about new messages, applications, decisions, invitations and approvals, and you get emails about anything waiting for review.
 
 ## Updating the database
 

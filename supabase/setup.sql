@@ -1151,6 +1151,296 @@ create policy "permit docs for vendor and coordinator" on storage.objects
   using (bucket_id = 'permit-docs'
          and ((storage.foldername(name))[1] = auth.uid()::text or public.can_view_permit_doc(name)));
 
+-- ---------- Email notifications ----------
+-- Things that happen on the site add an email to this outbox. The
+-- "send-emails" Edge Function (supabase/functions/send-emails) sends them
+-- through Gmail every minute; see SETUP-EMAIL.md. "{{site}}" in a message
+-- is replaced with the website address when it's sent.
+
+create table if not exists public.email_outbox (
+  id              bigint generated always as identity primary key,
+  to_email        text not null,
+  kind            text not null,             -- message / update / admin / test
+  subject         text not null,
+  body            text not null,
+  conversation_id uuid references public.conversations (id) on delete cascade,
+  status          text not null default 'pending'
+                  check (status in ('pending', 'sending', 'sent', 'skipped', 'failed')),
+  attempts        int not null default 0,
+  last_error      text,
+  created_at      timestamptz not null default now(),
+  send_after      timestamptz not null default now(),
+  claimed_at      timestamptz,
+  sent_at         timestamptz
+);
+create index if not exists email_outbox_due_idx on public.email_outbox (status, send_after);
+alter table public.email_outbox enable row level security;
+revoke all on public.email_outbox from anon, authenticated;
+
+-- Each person's choices (no row = everything on)
+create table if not exists public.email_prefs (
+  email    text primary key,
+  messages boolean not null default true,
+  updates  boolean not null default true
+);
+alter table public.email_prefs enable row level security;
+drop policy if exists "people manage their own email settings" on public.email_prefs;
+create policy "people manage their own email settings" on public.email_prefs
+  for all to authenticated
+  using (email = public.current_email()) with check (email = public.current_email());
+revoke all on public.email_prefs from anon;
+grant select, insert, update on public.email_prefs to authenticated;
+
+create or replace function public.queue_email(p_to text, p_kind text, p_subject text, p_body text,
+                                              p_delay interval default interval '0 minutes',
+                                              p_conv uuid default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  to_addr text := lower(trim(coalesce(p_to, '')));
+begin
+  if to_addr = '' or position('@' in to_addr) = 0 then return; end if;
+  if p_kind = 'message' and exists (select 1 from public.email_prefs where email = to_addr and not messages) then return; end if;
+  if p_kind in ('update', 'admin') and exists (select 1 from public.email_prefs where email = to_addr and not updates) then return; end if;
+  -- At most one waiting email per conversation per person
+  if p_conv is not null and exists (select 1 from public.email_outbox
+       where to_email = to_addr and conversation_id = p_conv and status = 'pending') then return; end if;
+  insert into public.email_outbox (to_email, kind, subject, body, conversation_id, send_after)
+    values (to_addr, p_kind, left(p_subject, 200), p_body, p_conv, now() + p_delay);
+end;
+$$;
+
+create or replace function public.queue_admin_email(p_subject text, p_body text)
+returns void language sql security definer set search_path = public as $$
+  select public.queue_email(a.email, 'admin', p_subject, p_body) from public.admins a
+$$;
+
+-- New message: tell the other people in the conversation (after 3 minutes,
+-- and only if they haven't read it by then)
+create or replace function public.notify_new_message()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  c public.conversations;
+  m record;
+begin
+  select * into c from public.conversations where id = new.conversation_id;
+  for m in select email from public.conversation_members
+            where conversation_id = new.conversation_id and email <> new.sender_email loop
+    perform public.queue_email(m.email, 'message',
+      case when c.kind = 'event' then 'New message in the ' || coalesce(c.label, 'event') || ' vendor group'
+           else 'New message from ' || new.sender_name end,
+      new.sender_name || ' wrote:' || E'\n\n' || left(new.body, 500) ||
+        case when length(new.body) > 500 then '…' else '' end ||
+      E'\n\nReply here: {{site}}account.html',
+      interval '3 minutes', new.conversation_id);
+  end loop;
+  return null;
+end;
+$$;
+drop trigger if exists messages_notify on public.messages;
+create trigger messages_notify after insert on public.messages
+  for each row execute function public.notify_new_message();
+
+-- Vendor applications
+create or replace function public.notify_application()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  ev  public.markets;
+  biz text;
+begin
+  select * into ev from public.markets where id = new.event_id;
+  select name into biz from public.businesses where id = new.business_id;
+  if tg_op = 'INSERT' then
+    perform public.queue_email(ev.coordinator_email, 'update',
+      'New vendor application: ' || biz,
+      biz || ' applied to be a vendor at ' || ev.title || '.' || E'\n\n' ||
+      'Selling: ' || coalesce(new.products, '') || E'\n\n' ||
+      'Review applications: {{site}}account.html');
+  elsif new.status is distinct from old.status then
+    if new.status in ('accepted', 'waitlist', 'declined') then
+      perform public.queue_email(new.applicant_email, 'update',
+        case new.status when 'accepted' then 'You''re in! ' || biz || ' was accepted to ' || ev.title
+                        when 'waitlist' then biz || ' is on the waitlist for ' || ev.title
+                        else 'Update on your application to ' || ev.title end,
+        case new.status when 'accepted' then 'Great news! ' || biz || ' was accepted as a vendor at ' || ev.title || '.'
+                        when 'waitlist' then biz || ' is on the waitlist for ' || ev.title || '. The coordinator will let you know if a spot opens up.'
+                        else 'Your application for ' || biz || ' to ' || ev.title || ' wasn''t accepted this time.' end ||
+        case when coalesce(new.coordinator_note, '') <> '' then E'\n\nNote from the coordinator: ' || new.coordinator_note else '' end ||
+        E'\n\nSee details: {{site}}account.html');
+    elsif new.status = 'withdrawn' then
+      perform public.queue_email(ev.coordinator_email, 'update',
+        biz || ' withdrew from ' || ev.title,
+        biz || ' withdrew their vendor application to ' || ev.title || '.' || E'\n\n{{site}}account.html');
+    elsif new.status = 'pending' and old.status = 'withdrawn' then
+      perform public.queue_email(ev.coordinator_email, 'update',
+        biz || ' re-applied to ' || ev.title,
+        biz || ' re-applied to be a vendor at ' || ev.title || '.' || E'\n\nReview applications: {{site}}account.html');
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists applications_notify on public.applications;
+create trigger applications_notify after insert or update of status on public.applications
+  for each row execute function public.notify_application();
+
+-- Invitations
+create or replace function public.notify_invitation()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  ev   public.markets;
+  b    public.businesses;
+  host text;
+begin
+  select * into ev from public.markets where id = new.event_id;
+  select * into b from public.businesses where id = new.business_id;
+  host := coalesce((select name from public.coordinators where lower(owner_email) = lower(ev.coordinator_email)), 'An event coordinator');
+  perform public.queue_email(b.owner_email, 'update',
+    'You''re invited to be a vendor at ' || ev.title,
+    host || ' invited ' || b.name || ' to be a vendor at ' || ev.title ||
+    ' (' || to_char(ev.start_date, 'Mon FMDD, YYYY') || coalesce(', ' || ev.town, '') || ').' ||
+    E'\n\nSee the details and apply: {{site}}account.html?apply=' || ev.id);
+  return null;
+end;
+$$;
+drop trigger if exists invitations_notify on public.invitations;
+create trigger invitations_notify after insert on public.invitations
+  for each row execute function public.notify_invitation();
+
+-- Listings: tell admins about new ones; tell owners when they go live
+create or replace function public.notify_business()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.status = 'pending' then
+    perform public.queue_admin_email('New listing waiting for review: ' || new.name,
+      new.name || coalesce(' (' || new.category || ', ' || new.town || ')', '') || ' asked to be listed.' ||
+      E'\n\nReview it: {{site}}account.html');
+  elsif tg_op = 'UPDATE' and new.status = 'approved' and old.status is distinct from 'approved' then
+    perform public.queue_email(new.owner_email, 'update', new.name || ' is live on the directory!',
+      'Your listing for ' || new.name || ' is now live.' || E'\n\nSee it: {{site}}' ||
+      E'\n\nYou can update your photos, hours and prices anytime: {{site}}account.html');
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists businesses_notify on public.businesses;
+create trigger businesses_notify after insert or update of status on public.businesses
+  for each row execute function public.notify_business();
+
+-- Events: tell admins about new ones; tell coordinators when they're approved
+create or replace function public.notify_event()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.status = 'pending' then
+    perform public.queue_admin_email('New event waiting for review: ' || new.title,
+      new.title || ' (' || to_char(new.start_date, 'Mon FMDD, YYYY') || coalesce(', ' || new.town, '') || ') was submitted.' ||
+      E'\n\nReview it: {{site}}account.html');
+  elsif tg_op = 'UPDATE' and new.status = 'approved' and old.status is distinct from 'approved' then
+    perform public.queue_email(new.coordinator_email, 'update', new.title || ' is live!',
+      'Your event ' || new.title || ' is approved and on the Events page. Vendors can apply now.' ||
+      E'\n\nSee it: {{site}}events.html#event-' || new.id ||
+      E'\n\nInvite vendors and manage applications: {{site}}account.html');
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists markets_notify on public.markets;
+create trigger markets_notify after insert or update of status on public.markets
+  for each row execute function public.notify_event();
+
+-- Advertising and coordinator inquiries
+create or replace function public.notify_inquiry()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public.queue_admin_email('New inquiry from ' || new.name || coalesce(' (' || new.business || ')', ''),
+    new.name || coalesce(' from ' || new.business, '') || ' sent an inquiry.' || E'\n\n' ||
+    'Contact: ' || new.contact || E'\n' ||
+    coalesce('Message: ' || new.message || E'\n', '') ||
+    E'\nSee it: {{site}}account.html');
+  return null;
+end;
+$$;
+drop trigger if exists inquiries_notify on public.inquiries;
+create trigger inquiries_notify after insert on public.inquiries
+  for each row execute function public.notify_inquiry();
+
+-- Used by the send-emails Edge Function (service role only)
+create or replace function public.claim_due_emails(p_limit int default 20)
+returns table (id bigint, to_email text, subject text, body text)
+language plpgsql security definer set search_path = public as $$
+begin
+  -- Message emails the person has already read in the meantime
+  update public.email_outbox o set status = 'skipped', sent_at = now()
+   where o.status = 'pending' and o.conversation_id is not null and o.send_after <= now()
+     and exists (select 1 from public.conversation_members m
+                  where m.conversation_id = o.conversation_id and m.email = o.to_email
+                    and m.last_read_at >= o.created_at);
+  -- Tidy up old history
+  delete from public.email_outbox where status in ('sent', 'skipped') and created_at < now() - interval '60 days';
+
+  return query
+  update public.email_outbox o
+     set status = 'sending', attempts = o.attempts + 1, claimed_at = now()
+   where o.id in (select x.id from public.email_outbox x
+                   where x.send_after <= now() and x.attempts < 5
+                     and (x.status = 'pending' or (x.status = 'sending' and x.claimed_at < now() - interval '10 minutes'))
+                   order by x.id limit greatest(1, least(p_limit, 50))
+                   for update skip locked)
+  returning o.id, o.to_email, o.subject, o.body;
+end;
+$$;
+
+create or replace function public.mark_email_result(p_id bigint, p_error text default null)
+returns void language sql security definer set search_path = public as $$
+  update public.email_outbox
+     set status = case when p_error is null then 'sent' when attempts >= 5 then 'failed' else 'pending' end,
+         sent_at = case when p_error is null then now() else null end,
+         last_error = p_error,
+         send_after = case when p_error is null then send_after else now() + (attempts * interval '5 minutes') end
+   where id = p_id
+$$;
+
+-- Admin: is email working?
+create or replace function public.email_status()
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Admins only'; end if;
+  return json_build_object(
+    'sent_7d',   (select count(*) from public.email_outbox where status = 'sent' and sent_at > now() - interval '7 days'),
+    'waiting',   (select count(*) from public.email_outbox where status in ('pending', 'sending')),
+    'failed',    (select count(*) from public.email_outbox where status = 'failed' and created_at > now() - interval '7 days'),
+    'last_sent', (select max(sent_at) from public.email_outbox where status = 'sent'),
+    'last_error', (select last_error from public.email_outbox where last_error is not null order by id desc limit 1),
+    'oldest_waiting', (select min(created_at) from public.email_outbox where status = 'pending' and send_after <= now())
+  );
+end;
+$$;
+
+create or replace function public.queue_test_email()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Admins only'; end if;
+  insert into public.email_outbox (to_email, kind, subject, body)
+    values (public.current_email(), 'test', 'Test email from your directory ✅',
+            'Email notifications are working! People will now get emails about new messages, vendor applications and other updates.' ||
+            E'\n\n{{site}}account.html');
+end;
+$$;
+
+revoke execute on function public.queue_email(text, text, text, text, interval, uuid) from public, anon, authenticated;
+revoke execute on function public.queue_admin_email(text, text) from public, anon, authenticated;
+revoke execute on function public.claim_due_emails(int) from public, anon, authenticated;
+revoke execute on function public.mark_email_result(bigint, text) from public, anon, authenticated;
+revoke execute on function public.email_status() from public, anon;
+revoke execute on function public.queue_test_email() from public, anon;
+grant execute on function public.email_status() to authenticated;
+grant execute on function public.queue_test_email() to authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.claim_due_emails(int) to service_role;
+    grant execute on function public.mark_email_result(bigint, text) to service_role;
+  end if;
+end $$;
+
 -- ---------- Photo storage ----------
 -- Public bucket; each signed-in user may only upload into their own folder.
 

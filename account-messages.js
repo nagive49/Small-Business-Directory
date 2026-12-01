@@ -151,6 +151,45 @@
     return data;
   }
 
+  // ---------- Email settings ----------
+  async function loadEmailSettings() {
+    const C_ = C();
+    const email = (C_.user && C_.user.email) || "";
+    $("email-settings-address").textContent = email;
+    const { data } = await C_.db.from("email_prefs").select("*").eq("email", email.toLowerCase()).maybeSingle();
+    $("pref-messages").checked = !data || data.messages;
+    $("pref-updates").checked = !data || data.updates;
+
+    C_.show("email-admin", C_.isAdmin);
+    if (C_.isAdmin) {
+      const st = await C_.db.rpc("email_status");
+      const box = $("email-status");
+      if (st.error) {
+        box.textContent = "Email status unavailable: " + C_.friendlyError(st.error);
+      } else {
+        const d = st.data || {};
+        const parts = [`Emails sent in the last 7 days: ${d.sent_7d || 0}`, `waiting: ${d.waiting || 0}`];
+        if (d.failed) parts.push(`failed: ${d.failed}`);
+        let text = parts.join(" · ") + ".";
+        if (d.last_sent) text += " Last sent " + new Date(d.last_sent).toLocaleString() + ".";
+        if (d.oldest_waiting && Date.now() - new Date(d.oldest_waiting) > 5 * 60 * 1000) {
+          text += " ⚠️ Emails have been waiting more than 5 minutes. Check the send-emails setup (SETUP-EMAIL.md).";
+        }
+        if (d.last_error) text += " Last error: " + d.last_error;
+        box.textContent = text;
+      }
+    }
+    if (location.hash === "#email-settings") setTimeout(() => $("email-settings").scrollIntoView({ block: "start" }), 300);
+  }
+
+  async function savePrefs() {
+    const C_ = C();
+    const row = { email: (C_.user.email || "").toLowerCase(), messages: $("pref-messages").checked, updates: $("pref-updates").checked };
+    const { error } = await C_.db.from("email_prefs").upsert(row);
+    if (error) return C_.notify("Couldn't save your email settings: " + C_.friendlyError(error), "error");
+    C_.notify("Email settings saved.");
+  }
+
   // ---------- Used by account.js and account-events.js ----------
   window.AccountMessages = {
     hide() {
@@ -160,6 +199,7 @@
     onDashboard() {
       current = null;
       loadInbox().catch((e) => console.warn(e));
+      loadEmailSettings().catch((e) => console.warn(e));
     },
     open,
     startWithBusiness: (businessId, name, backTo) => start("start_chat_with_business", { p_business: businessId }, name, "", backTo),
@@ -176,6 +216,14 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     $("chat-form").addEventListener("submit", send);
+    $("pref-messages").addEventListener("change", savePrefs);
+    $("pref-updates").addEventListener("change", savePrefs);
+    $("email-test").addEventListener("click", async () => {
+      const { error } = await C().db.rpc("queue_test_email");
+      if (error) return C().notify("Couldn't queue the test: " + C().friendlyError(error), "error");
+      C().notify("Test email queued. It should arrive within about a minute (check spam too).");
+      setTimeout(() => loadEmailSettings(), 1500);
+    });
     $("chat-back").addEventListener("click", back);
     // Enter sends, Shift+Enter adds a new line
     $("chat-input").addEventListener("keydown", (e) => {
