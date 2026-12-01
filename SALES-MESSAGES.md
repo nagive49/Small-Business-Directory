@@ -11,7 +11,7 @@ Advertise page: https://nagive49.github.io/Small-Business-Directory/advertise.ht
 
 > Hi [Name],
 >
-> I'm [your name], owner of The Mad Batter in New Paris. I started the **Elkhart County Small Business Directory**, a free website that helps people find local small businesses, especially the ones that are only on Facebook and don't show up on Google.
+> I'm [your name], owner of The Mad Batter in New Paris. I started **Local Finds**, a free website that helps people in Elkhart County find local small businesses and markets, especially the ones that are only on Facebook and don't show up on Google.
 >
 > I'm looking for a local business to be our **Directory Sponsor**. Your logo, name and a short message would appear near the top of the directory, where every visitor sees it, with a link to your website or Facebook page. Each month I'll send you a report of how many people saw your banner and how many tapped through to you.
 >
@@ -32,7 +32,7 @@ Advertise page: https://nagive49.github.io/Small-Business-Directory/advertise.ht
 
 ## 2. Featured listing pitch (for businesses already listed)
 
-> Hi [Name]! Thanks for being part of the Elkhart County Small Business Directory 💙
+> Hi [Name]! Thanks for being part of Local Finds 💙
 >
 > Quick heads-up: in the last 30 days, **[X] people saw your listing** and [Y] tapped through to your Facebook page. (You can check your own numbers anytime by signing in at "Business login.")
 >

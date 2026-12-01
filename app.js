@@ -20,11 +20,15 @@
 
   // ---------- Setup from config ----------
   function applyConfig() {
-    const name = config.siteName || "Local Business Directory";
+    const name = config.siteName || "Local Finds";
     const title = config.areaName && !name.includes(config.areaName) ? `${name} · ${config.areaName}` : name;
     $("site-name").textContent = name;
     document.title = title;
     $("tagline").textContent = config.tagline || "";
+    if (config.areaName) {
+      $("area-line").textContent = "📍 Now serving " + config.areaName;
+      $("area-line").hidden = false;
+    }
 
     let addHref = "";
     if (config.supabaseUrl && config.supabaseAnonKey) {

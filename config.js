@@ -3,13 +3,13 @@
 // ---------------------------------------------------------------
 window.DIRECTORY_CONFIG = {
   // Shown in the header and browser tab
-  siteName: "Elkhart County Small Business Directory",
+  siteName: "Local Finds",
 
-  // Your area, e.g. "Greene County" or "the Tri-Town Area"
+  // The area you serve right now (shown as "Now serving …"); add more later
   areaName: "Elkhart County",
 
   // Short line under the title
-  tagline: "Find the small businesses your neighbors already love — even the ones that aren't on Google.",
+  tagline: "Find the small businesses and markets your neighbors already love — even the ones that aren't on Google.",
 
   // Where business owners go to ask to be listed.
   // Paste a Google Form (or similar) link here. If left blank, the

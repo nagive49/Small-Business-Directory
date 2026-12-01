@@ -17,7 +17,7 @@ import nodemailer from "npm:nodemailer@6.9.16";
 const env = (k, fallback = "") => (Deno.env.get(k) || fallback).trim();
 
 const SITE_URL = env("SITE_URL", "https://nagive49.github.io/Small-Business-Directory/").replace(/\/?$/, "/");
-const FROM_NAME = env("FROM_NAME", "Elkhart County Small Business Directory");
+const FROM_NAME = env("FROM_NAME", "Local Finds");
 
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -37,7 +37,7 @@ export function toHtml(text, subject) {
     <p style="margin:24px 0 0"><a href="${SITE_URL}account.html" style="display:inline-block;background:#1f4e8c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold">Open your account</a></p>
   </div>
   <p style="font-size:12px;color:#5d6470;text-align:center;margin:16px 0 0">
-    You're getting this because you have an account on the ${escapeHtml(FROM_NAME)}.<br>
+    You're getting this because you have an account on ${escapeHtml(FROM_NAME)}.<br>
     <a href="${SITE_URL}account.html#email-settings" style="color:#5d6470">Change your email settings</a>
   </p>
 </div></body></html>`;

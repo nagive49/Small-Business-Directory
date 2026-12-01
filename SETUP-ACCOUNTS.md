@@ -52,7 +52,7 @@ Supabase's built-in email only sends to members of your Supabase team, so busine
 | Field | Value |
 | --- | --- |
 | Sender email | your Gmail address |
-| Sender name | Elkhart County Small Business Directory |
+| Sender name | Local Finds |
 | Host | `smtp.gmail.com` |
 | Port | `587` |
 | Username | your Gmail address |
@@ -63,7 +63,7 @@ Save.
 **c. Put the sign-in code in the email:** **Authentication → Emails → Templates → Magic Link**. Replace the message with:
 
 ```html
-<h2>Sign in to the Elkhart County Small Business Directory</h2>
+<h2>Sign in to Local Finds</h2>
 <p>Your sign-in code is: <strong>{{ .Token }}</strong></p>
 <p>Or tap this link: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
 ```
