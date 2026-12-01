@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event Coordinator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="coord-page">
+    <div class="coord-cover" id="cp-cover">
+      <a class="coord-back" href="events.html">← Events &amp; markets</a>
+    </div>
+    <div class="wrap coord-profile">
+      <div class="coord-logo" id="cp-logo"></div>
+      <h1 id="cp-name">Loading…</h1>
+      <p class="muted" id="cp-sub">Event coordinator</p>
+      <p id="cp-bio" class="multiline"></p>
+      <div class="form-actions coord-actions" id="cp-actions"></div>
+    </div>
+    <div class="wrap">
+      <h2 class="section-title">Upcoming events</h2>
+      <div id="cp-events" class="biz-list"></div>
+      <p id="cp-empty" class="muted" hidden>No upcoming events right now. Check back soon!</p>
+      <p id="cp-error" class="empty" hidden></p>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="footer-links">
+        <a href="./">Business directory</a>
+        <a href="events.html">Events &amp; markets</a>
+        <a href="permits.html">Food vendor permits</a>
+      </p>
+    </div>
+  </footer>
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="coordinator.js"></script>
+</body>
+</html>

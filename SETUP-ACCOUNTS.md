@@ -102,6 +102,18 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Food permits:** each event shows the health department for its county. The **Food vendor permits** page (`permits.html`) lists Elkhart and nearby counties, with links and phone numbers. To update a county's info or add a county, edit `healthDepartments` in `config.js`. Rules change, so check those links once or twice a year.
 - **No email alerts yet:** coordinators and vendors see new applications and decisions when they sign in. They don't get an email.
 
+## Coordinators: pages, plans, messages and permits
+
+- **Coordinator pages:** the first time someone creates an event, they set up a public coordinator page (name, logo, cover photo, about, links). It's at `coordinator.html?id=…` and shows their upcoming events, and every event says "Hosted by …". Only they (and admins) can edit their page and events.
+- **Plans:** while **Charge coordinators** is on (Admin: coordinators panel), a coordinator needs an **event credit** or an active **monthly plan** to submit an event. The database enforces this, so it can't be skipped.
+  - Prices and payment links are in `coordinatorPricing` in `config.js`. With no payment links, coordinators tap **Request** and it arrives in your **Advertising inquiries** panel as "Coordinator plan". With links, they tap **Pay**, then **I've paid**.
+  - After they pay, open **Admin: coordinators** and tap **+1 event** or **+1 month**. **Pause** hides a coordinator's page and blocks new events.
+  - Uncheck **Charge coordinators** to make events free for everyone, for example while you're getting started.
+- **Messages:** coordinators can message any directory business, and anyone can message a coordinator (from their page or an event's **Message host** button). Email addresses are never shown. Unread messages show under **Messages** in the account page.
+- **Vendor group chat:** each event has one, opened from **Manage → Vendor group chat**. Accepted vendors are added automatically, and removed if they withdraw or are declined. **Send permit info to the vendor group** posts the county health department's permit link, forms, phone and deadline note.
+- **Food permits:** food vendors upload a photo or PDF of their permit from **Your vendor applications**. Files are private: only that vendor, that event's coordinator and admins can open them. The **Food permits** box on the Manage screen shows how many accepted food vendors are covered.
+- **No email alerts:** people see new messages and decisions when they sign in.
+
 ## Updating the database
 
 When new features need database changes, `supabase/setup.sql` is updated. Run the **whole file** again in the SQL Editor. It's safe to re-run, and it keeps your listings, photos and admins.

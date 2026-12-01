@@ -66,6 +66,14 @@
       p.append(el("a", { href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q), target: "_blank", rel: "noopener" }, where || e.address));
       body.append(p);
     }
+    if (e.host_id) {
+      const host = el("a", { className: "event-host", href: "coordinator.html?id=" + encodeURIComponent(e.host_id) });
+      const av = el("span", { className: "host-avatar" });
+      const logo = safeUrl(e.host_logo);
+      if (logo) av.append(el("img", { src: logo, alt: "" })); else av.textContent = (e.host_name || "?").slice(0, 1).toUpperCase();
+      host.append(av, el("span", {}, "Hosted by "), el("strong", {}, e.host_name));
+      body.append(host);
+    }
     if (e.description) body.append(el("p", { className: "multiline" }, e.description));
 
     // Vendor info
@@ -101,6 +109,7 @@
     if (e.open_for_applications) actions.append(el("a", { className: "btn btn-primary", href: "account.html?apply=" + encodeURIComponent(e.id) }, "Apply as a vendor"));
     const fb = safeUrl(e.facebook);
     if (fb) actions.append(el("a", { className: "btn btn-fb", href: fb, target: "_blank", rel: "noopener" }, "Facebook event"));
+    if (e.host_id) actions.append(el("a", { className: "btn btn-outline", href: "account.html?message-host=" + encodeURIComponent(e.host_id) }, "Message host"));
     body.append(actions);
 
     card.append(body);

@@ -190,6 +190,11 @@ create table if not exists public.inquiries (
   handled     boolean not null default false
 );
 
+-- Interest options (re-applied so older databases pick up new ones)
+alter table public.inquiries drop constraint if exists inquiries_interest_check;
+alter table public.inquiries add constraint inquiries_interest_check
+  check (interest is null or interest in ('featured', 'sponsor', 'unsure', 'coordinator'));
+
 alter table public.inquiries enable row level security;
 
 drop policy if exists "anyone can send an inquiry" on public.inquiries;
@@ -321,6 +326,147 @@ revoke execute on function public.site_stats(int) from public, anon;
 grant execute on function public.business_stats(int) to authenticated;
 grant execute on function public.site_stats(int) to authenticated;
 
+-- ---------- Coordinator profiles & plans ----------
+-- A coordinator's public page (like a Facebook page for their markets),
+-- plus their plan: paid event credits and/or a monthly subscription.
+
+create table if not exists public.app_settings (
+  key   text primary key,
+  value jsonb not null
+);
+insert into public.app_settings (key, value) values ('charge_coordinators', 'true')
+on conflict (key) do nothing;
+
+alter table public.app_settings enable row level security;
+drop policy if exists "anyone reads settings" on public.app_settings;
+create policy "anyone reads settings" on public.app_settings for select to anon, authenticated using (true);
+drop policy if exists "admins change settings" on public.app_settings;
+create policy "admins change settings" on public.app_settings for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+revoke all on public.app_settings from anon, authenticated;
+grant select on public.app_settings to anon, authenticated;
+grant update on public.app_settings to authenticated;
+
+create table if not exists public.coordinators (
+  id                 uuid primary key default gen_random_uuid(),
+  owner_email        text unique,
+  status             text not null default 'active' check (status in ('active', 'hidden')),
+  name               text not null check (length(trim(name)) > 0),
+  bio                text check (bio is null or length(bio) <= 2000),
+  town               text,
+  facebook           text,
+  instagram          text,
+  website            text,
+  logo_url           text,
+  cover_url          text,
+  event_credits      int not null default 0 check (event_credits >= 0),
+  subscription_until timestamptz,
+  events_created     int not null default 0,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+
+-- Coordinators edit their profile; only admins change status, credits,
+-- subscription or ownership.
+create or replace function public.protect_coordinator_fields()
+returns trigger language plpgsql set search_path = public as $$
+declare
+  privileged boolean := current_user not in ('anon', 'authenticated') or public.is_admin();
+begin
+  if tg_op = 'INSERT' then
+    if not privileged then
+      new.owner_email := public.current_email();
+      new.status := 'active';
+      new.event_credits := 0;
+      new.subscription_until := null;
+      new.events_created := 0;
+    end if;
+    new.created_at := now();
+  else
+    new.id := old.id;
+    new.created_at := old.created_at;
+    if not privileged then
+      new.owner_email := old.owner_email;
+      new.status := old.status;
+      new.event_credits := old.event_credits;
+      new.subscription_until := old.subscription_until;
+      new.events_created := old.events_created;
+    end if;
+  end if;
+  new.owner_email := nullif(lower(trim(new.owner_email)), '');
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists coordinators_protect on public.coordinators;
+create trigger coordinators_protect
+  before insert or update on public.coordinators
+  for each row execute function public.protect_coordinator_fields();
+
+alter table public.coordinators enable row level security;
+
+drop policy if exists "owners and admins read coordinator profiles" on public.coordinators;
+create policy "owners and admins read coordinator profiles" on public.coordinators
+  for select to authenticated using (lower(owner_email) = public.current_email() or public.is_admin());
+drop policy if exists "signed-in users create a coordinator profile" on public.coordinators;
+create policy "signed-in users create a coordinator profile" on public.coordinators
+  for insert to authenticated with check (public.current_email() <> '');
+drop policy if exists "owners and admins update coordinator profiles" on public.coordinators;
+create policy "owners and admins update coordinator profiles" on public.coordinators
+  for update to authenticated
+  using (lower(owner_email) = public.current_email() or public.is_admin())
+  with check (lower(owner_email) = public.current_email() or public.is_admin());
+drop policy if exists "admins delete coordinator profiles" on public.coordinators;
+create policy "admins delete coordinator profiles" on public.coordinators
+  for delete to authenticated using (public.is_admin());
+
+revoke all on public.coordinators from anon;
+grant select, insert, update, delete on public.coordinators to authenticated;
+
+drop view if exists public.public_coordinators;
+create view public.public_coordinators as
+  select id, name, bio, town, facebook, instagram, website, logo_url, cover_url
+  from public.coordinators
+  where status = 'active';
+grant select on public.public_coordinators to anon, authenticated;
+
+-- Called when a coordinator submits a new event: uses a paid credit or the
+-- subscription (unless charging is turned off). Runs as the database owner
+-- so it can update the protected plan fields.
+create or replace function public.claim_event_slot()
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  c        public.coordinators;
+  charging boolean;
+begin
+  select * into c from public.coordinators where lower(owner_email) = public.current_email();
+  if not found then
+    raise exception 'COORDINATOR_PROFILE_REQUIRED: Set up your coordinator profile before creating an event.';
+  end if;
+  if c.status = 'hidden' then
+    raise exception 'COORDINATOR_PAUSED: Your coordinator account is paused. Please contact us.';
+  end if;
+  charging := coalesce((select (value #>> '{}')::boolean from public.app_settings
+                        where key = 'charge_coordinators'), true);
+  update public.coordinators set events_created = events_created + 1 where id = c.id;
+  if not charging then
+    return 'free';
+  end if;
+  if c.subscription_until is not null and c.subscription_until > now() then
+    return 'subscription';
+  end if;
+  if c.event_credits > 0 then
+    update public.coordinators set event_credits = event_credits - 1 where id = c.id;
+    return 'credit';
+  end if;
+  raise exception 'PAYMENT_REQUIRED: Buy an event or subscribe to create another event.';
+end;
+$$;
+
+revoke execute on function public.claim_event_slot() from public, anon;
+grant execute on function public.claim_event_slot() to authenticated;
+
 -- ---------- Events & markets ----------
 -- Coordinators list events (table "markets"; "events" holds visitor stats) (approved by an admin before they're public).
 -- Vendors apply with one of their business listings; coordinators accept,
@@ -351,6 +497,8 @@ create table if not exists public.markets (
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
+
+alter table public.markets add column if not exists billing text;  -- free / credit / subscription
 
 create index if not exists markets_coordinator_idx on public.markets (lower(coordinator_email));
 create index if not exists markets_start_idx on public.markets (start_date);
@@ -395,12 +543,14 @@ begin
     if not privileged then
       new.status := 'pending';
       new.coordinator_email := public.current_email();
+      new.billing := public.claim_event_slot();
     end if;
     new.created_at := now();
   else
     if not privileged then
       new.status := old.status;
       new.coordinator_email := old.coordinator_email;
+      new.billing := old.billing;
     end if;
     new.id := old.id;
     new.created_at := old.created_at;
@@ -447,13 +597,16 @@ grant select, insert, update, delete on public.markets to authenticated;
 -- Public list: approved events that haven't ended. No coordinator email.
 drop view if exists public.upcoming_events;
 create view public.upcoming_events as
-  select id, title, description, start_date, end_date, hours, location_name, address,
-         town, county, vendor_fee, spots, deadline, looking_for, food_vendors,
-         facebook, cover_url, updated_at,
-         public.event_open(id) as open_for_applications
-  from public.markets
-  where status = 'approved'
-    and coalesce(end_date, start_date) >= public.local_today();
+  select m.id, m.title, m.description, m.start_date, m.end_date, m.hours, m.location_name,
+         m.address, m.town, m.county, m.vendor_fee, m.spots, m.deadline, m.looking_for,
+         m.food_vendors, m.facebook, m.cover_url, m.updated_at,
+         public.event_open(m.id) as open_for_applications,
+         c.id as host_id, c.name as host_name, c.logo_url as host_logo
+  from public.markets m
+  left join public.coordinators c
+    on lower(c.owner_email) = lower(m.coordinator_email) and c.status = 'active'
+  where m.status = 'approved'
+    and coalesce(m.end_date, m.start_date) >= public.local_today();
 
 grant select on public.upcoming_events to anon, authenticated;
 
@@ -475,6 +628,8 @@ create table if not exists public.applications (
   updated_at       timestamptz not null default now(),
   unique (event_id, business_id)
 );
+
+alter table public.applications add column if not exists permit_doc text;  -- path in the private permit-docs bucket
 
 create index if not exists applications_event_idx on public.applications (event_id);
 create index if not exists applications_applicant_idx on public.applications (lower(applicant_email));
@@ -517,6 +672,7 @@ begin
       new.sells_food := old.sells_food;
       new.permit_status := old.permit_status;
       new.needs_power := old.needs_power;
+      new.permit_doc := old.permit_doc;
     end if;
     if new.status is distinct from old.status then
       if coord and old.status <> 'withdrawn'
@@ -603,11 +759,11 @@ returns table (id uuid, status text, products text, message text, sells_food boo
                permit_status text, needs_power boolean, coordinator_note text,
                applicant_email text, created_at timestamptz, business_id uuid,
                business_name text, category text, town text, facebook text,
-               phone text, logo_url text)
+               phone text, logo_url text, permit_doc text)
 language sql stable security definer set search_path = public as $$
   select a.id, a.status, a.products, a.message, a.sells_food, a.permit_status,
          a.needs_power, a.coordinator_note, a.applicant_email, a.created_at,
-         b.id, b.name, b.category, b.town, b.facebook, b.phone, b.logo_url
+         b.id, b.name, b.category, b.town, b.facebook, b.phone, b.logo_url, a.permit_doc
   from public.applications a
   join public.businesses b on b.id = a.business_id
   where a.event_id = p_event
@@ -622,15 +778,17 @@ returns table (id uuid, event_id uuid, status text, coordinator_note text, produ
                message text, sells_food boolean, permit_status text, needs_power boolean,
                created_at timestamptz, business_id uuid, business_name text,
                event_title text, start_date date, end_date date, town text, county text,
-               event_open boolean)
+               event_open boolean, permit_doc text, host_id uuid, host_name text)
 language sql stable security definer set search_path = public as $$
   select a.id, a.event_id, a.status, a.coordinator_note, a.products, a.message,
          a.sells_food, a.permit_status, a.needs_power, a.created_at,
          b.id, b.name, e.title, e.start_date, e.end_date, e.town, e.county,
-         public.event_open(e.id)
+         public.event_open(e.id), a.permit_doc, c.id, c.name
   from public.applications a
   join public.businesses b on b.id = a.business_id
   join public.markets e on e.id = a.event_id
+  left join public.coordinators c
+    on lower(c.owner_email) = lower(e.coordinator_email) and c.status = 'active'
   where lower(a.applicant_email) = public.current_email()
   order by e.start_date
 $$;
@@ -682,6 +840,301 @@ grant execute on function public.event_applications(uuid) to authenticated;
 grant execute on function public.my_applications() to authenticated;
 grant execute on function public.my_invitations() to authenticated;
 grant execute on function public.event_application_counts() to authenticated;
+
+-- ---------- Messages ----------
+-- Direct messages (coordinator <-> vendor) and one group chat per event for
+-- its accepted vendors. The tables are locked: everything goes through the
+-- functions below, so people only see conversations they're in, and never
+-- each other's email addresses.
+
+create table if not exists public.conversations (
+  id         uuid primary key default gen_random_uuid(),
+  kind       text not null check (kind in ('direct', 'event')),
+  event_id   uuid references public.markets (id) on delete cascade,
+  label      text,
+  created_by text,
+  created_at timestamptz not null default now(),
+  last_at    timestamptz not null default now()
+);
+create unique index if not exists conversations_one_group_per_event
+  on public.conversations (event_id) where kind = 'event';
+
+create table if not exists public.conversation_members (
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  email           text not null,
+  last_read_at    timestamptz not null default now(),
+  joined_at       timestamptz not null default now(),
+  primary key (conversation_id, email)
+);
+create index if not exists conversation_members_email_idx on public.conversation_members (email);
+
+create table if not exists public.messages (
+  id              bigint generated always as identity primary key,
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  sender_email    text not null,
+  sender_name     text not null,
+  body            text not null check (length(trim(body)) between 1 and 4000),
+  created_at      timestamptz not null default now()
+);
+create index if not exists messages_conversation_idx on public.messages (conversation_id, id);
+
+alter table public.conversations enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.messages enable row level security;
+revoke all on public.conversations, public.conversation_members, public.messages from anon, authenticated;
+
+-- The name people see: coordinator profile, else business name, never an email.
+create or replace function public.display_name_for(p_email text)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select c.name from public.coordinators c
+      where lower(c.owner_email) = lower(p_email) and c.status = 'active'),
+    (select b.name from public.businesses b
+      where lower(b.owner_email) = lower(p_email)
+      order by (b.status = 'approved') desc, b.created_at limit 1),
+    case when exists (select 1 from public.admins a where lower(a.email) = lower(p_email))
+         then 'Directory team' else 'Member' end)
+$$;
+
+create or replace function public.is_member(p_conv uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.conversation_members m
+                 where m.conversation_id = p_conv and m.email = public.current_email())
+$$;
+
+create or replace function public.direct_chat_with(p_other text, p_label text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  me    text := public.current_email();
+  other text := lower(trim(p_other));
+  v     uuid;
+begin
+  if me = '' then raise exception 'Please sign in.'; end if;
+  if other is null or other = '' then raise exception 'This person can''t receive messages yet.'; end if;
+  if other = me then raise exception 'That''s you!'; end if;
+  select c.id into v from public.conversations c
+   where c.kind = 'direct'
+     and exists (select 1 from public.conversation_members m where m.conversation_id = c.id and m.email = me)
+     and exists (select 1 from public.conversation_members m where m.conversation_id = c.id and m.email = other)
+   limit 1;
+  if v is null then
+    insert into public.conversations (kind, label, created_by) values ('direct', p_label, me) returning id into v;
+    insert into public.conversation_members (conversation_id, email) values (v, me), (v, other);
+  end if;
+  return v;
+end;
+$$;
+
+-- Coordinators (and admins) message a vendor: any live business, or any
+-- business that applied to one of their events.
+create or replace function public.start_chat_with_business(p_business uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  b public.businesses;
+begin
+  if not (public.is_admin() or exists (select 1 from public.coordinators c
+          where lower(c.owner_email) = public.current_email() and c.status = 'active')) then
+    raise exception 'Set up your coordinator profile to message vendors.';
+  end if;
+  select * into b from public.businesses where id = p_business;
+  if not found then raise exception 'Business not found.'; end if;
+  if b.status <> 'approved' and not public.is_admin() and not exists (
+       select 1 from public.applications a join public.markets m on m.id = a.event_id
+        where a.business_id = b.id and lower(m.coordinator_email) = public.current_email()) then
+    raise exception 'This business isn''t in the directory yet.';
+  end if;
+  return public.direct_chat_with(b.owner_email, b.name);
+end;
+$$;
+
+-- Anyone signed in can message a coordinator.
+create or replace function public.start_chat_with_coordinator(p_coordinator uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  c public.coordinators;
+begin
+  select * into c from public.coordinators where id = p_coordinator and status = 'active';
+  if not found then raise exception 'Coordinator not found.'; end if;
+  return public.direct_chat_with(c.owner_email, c.name);
+end;
+$$;
+
+-- Keep an event's group chat to the coordinator plus accepted vendors.
+create or replace function public.sync_event_group(p_event uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  conv  uuid;
+  coord text;
+begin
+  select id into conv from public.conversations where kind = 'event' and event_id = p_event;
+  if conv is null then return; end if;
+  select lower(coordinator_email) into coord from public.markets where id = p_event;
+  insert into public.conversation_members (conversation_id, email)
+    select conv, e from (
+      select coord as e where coord is not null
+      union
+      select lower(a.applicant_email) from public.applications a
+       where a.event_id = p_event and a.status = 'accepted' and a.applicant_email is not null) x
+  on conflict do nothing;
+  delete from public.conversation_members m
+   where m.conversation_id = conv
+     and m.email is distinct from coord
+     and not exists (select 1 from public.applications a
+                      where a.event_id = p_event and a.status = 'accepted'
+                        and lower(a.applicant_email) = m.email);
+end;
+$$;
+
+create or replace function public.event_group_chat(p_event uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  conv uuid;
+  t    text;
+begin
+  if not (public.is_event_coordinator(p_event) or public.is_admin()) then
+    raise exception 'Only the event coordinator can open the vendor group.';
+  end if;
+  select id into conv from public.conversations where kind = 'event' and event_id = p_event;
+  if conv is null then
+    select title into t from public.markets where id = p_event;
+    insert into public.conversations (kind, event_id, label, created_by)
+      values ('event', p_event, t, public.current_email()) returning id into conv;
+  end if;
+  perform public.sync_event_group(p_event);
+  return conv;
+end;
+$$;
+
+create or replace function public.applications_sync_group()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public.sync_event_group(new.event_id);
+  return null;
+end;
+$$;
+drop trigger if exists applications_group_sync on public.applications;
+create trigger applications_group_sync
+  after insert or update of status on public.applications
+  for each row execute function public.applications_sync_group();
+
+drop function if exists public.my_conversations();
+create function public.my_conversations()
+returns table (id uuid, kind text, event_id uuid, title text, last_body text,
+               last_sender text, last_at timestamptz, unread bigint, members int)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.kind, c.event_id,
+         case when c.kind = 'event' then coalesce(c.label, 'Event') || ' · vendor group'
+              else coalesce((select public.display_name_for(o.email) from public.conversation_members o
+                              where o.conversation_id = c.id and o.email <> me.email limit 1), 'Conversation')
+         end,
+         (select left(m.body, 140) from public.messages m where m.conversation_id = c.id order by m.id desc limit 1),
+         (select m.sender_name from public.messages m where m.conversation_id = c.id order by m.id desc limit 1),
+         c.last_at,
+         (select count(*) from public.messages m
+           where m.conversation_id = c.id and m.created_at > me.last_read_at and m.sender_email <> me.email),
+         (select count(*)::int from public.conversation_members x where x.conversation_id = c.id)
+  from public.conversations c
+  join public.conversation_members me on me.conversation_id = c.id and me.email = public.current_email()
+  order by c.last_at desc
+$$;
+
+drop function if exists public.conversation_messages(uuid, bigint);
+create function public.conversation_messages(p_conv uuid, p_after bigint default 0)
+returns table (id bigint, sender_name text, mine boolean, body text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select * from (
+    select m.id, m.sender_name, m.sender_email = public.current_email(), m.body, m.created_at
+    from public.messages m
+    where m.conversation_id = p_conv and m.id > coalesce(p_after, 0) and public.is_member(p_conv)
+    order by m.id desc
+    limit 300) x
+  order by x.id
+$$;
+
+create or replace function public.send_message(p_conv uuid, p_body text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  me text := public.current_email();
+  v  bigint;
+begin
+  if not public.is_member(p_conv) then raise exception 'You''re not part of this conversation.'; end if;
+  if p_body is null or length(trim(p_body)) = 0 then raise exception 'Message is empty.'; end if;
+  insert into public.messages (conversation_id, sender_email, sender_name, body)
+    values (p_conv, me, public.display_name_for(me), left(trim(p_body), 4000)) returning id into v;
+  update public.conversations set last_at = now() where id = p_conv;
+  update public.conversation_members set last_read_at = now() where conversation_id = p_conv and email = me;
+  return v;
+end;
+$$;
+
+create or replace function public.mark_conversation_read(p_conv uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.conversation_members set last_read_at = now()
+   where conversation_id = p_conv and email = public.current_email()
+$$;
+
+create or replace function public.unread_total()
+returns bigint language sql stable security definer set search_path = public as $$
+  select count(*) from public.messages m
+  join public.conversation_members me on me.conversation_id = m.conversation_id and me.email = public.current_email()
+  where m.created_at > me.last_read_at and m.sender_email <> me.email
+$$;
+
+revoke execute on function public.display_name_for(text) from public, anon, authenticated;
+revoke execute on function public.direct_chat_with(text, text) from public, anon, authenticated;
+revoke execute on function public.sync_event_group(uuid) from public, anon, authenticated;
+revoke execute on function public.applications_sync_group() from public, anon, authenticated;
+revoke execute on function public.is_member(uuid) from public, anon;
+revoke execute on function public.start_chat_with_business(uuid) from public, anon;
+revoke execute on function public.start_chat_with_coordinator(uuid) from public, anon;
+revoke execute on function public.event_group_chat(uuid) from public, anon;
+revoke execute on function public.my_conversations() from public, anon;
+revoke execute on function public.conversation_messages(uuid, bigint) from public, anon;
+revoke execute on function public.send_message(uuid, text) from public, anon;
+revoke execute on function public.mark_conversation_read(uuid) from public, anon;
+revoke execute on function public.unread_total() from public, anon;
+grant execute on function public.is_member(uuid) to authenticated;
+grant execute on function public.start_chat_with_business(uuid) to authenticated;
+grant execute on function public.start_chat_with_coordinator(uuid) to authenticated;
+grant execute on function public.event_group_chat(uuid) to authenticated;
+grant execute on function public.my_conversations() to authenticated;
+grant execute on function public.conversation_messages(uuid, bigint) to authenticated;
+grant execute on function public.send_message(uuid, text) to authenticated;
+grant execute on function public.mark_conversation_read(uuid) to authenticated;
+grant execute on function public.unread_total() to authenticated;
+
+-- ---------- Food permit documents (private) ----------
+-- Vendors upload their permit for an application; only they and that
+-- event's coordinator (and admins) can open it.
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('permit-docs', 'permit-docs', false, 10485760,
+        array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.can_view_permit_doc(p_path text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (
+    select 1 from public.applications a
+     where a.permit_doc = p_path
+       and (public.is_event_coordinator(a.event_id) or lower(a.applicant_email) = public.current_email()))
+$$;
+revoke execute on function public.can_view_permit_doc(text) from public, anon;
+grant execute on function public.can_view_permit_doc(text) to authenticated;
+
+drop policy if exists "vendors upload own permit docs" on storage.objects;
+create policy "vendors upload own permit docs" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'permit-docs' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "permit docs for vendor and coordinator" on storage.objects;
+create policy "permit docs for vendor and coordinator" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'permit-docs'
+         and ((storage.foldername(name))[1] = auth.uid()::text or public.can_view_permit_doc(name)));
 
 -- ---------- Photo storage ----------
 -- Public bucket; each signed-in user may only upload into their own folder.

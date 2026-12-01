@@ -21,15 +21,17 @@
   let editingSponsor = null;
   let sponsorLogo = { url: "" };
   let inquiries = [];
-  const INTEREST = { featured: "Featured listing", sponsor: "Sponsorship", unsure: "Not sure yet" };
+  const INTEREST = { featured: "Featured listing", sponsor: "Sponsorship", unsure: "Not sure yet", coordinator: "Coordinator plan" };
 
   // ---------- Small helpers ----------
   function show(id, on = true) { $(id).hidden = !on; }
   const Events = () => window.AccountEvents;
+  const Messages = () => window.AccountMessages;
   function hideEditors() {
     show("editor", false);
     show("sponsor-editor", false);
     if (Events()) Events().hide();
+    if (Messages()) Messages().hide();
   }
 
   function notify(msg, kind = "ok") {
@@ -57,7 +59,7 @@
     if (/rate limit|too many/i.test(m)) return "Too many tries. Please wait a few minutes and try again.";
     if (/expired|invalid.*(token|otp)/i.test(m)) return "That code didn't work or has expired. Request a new one.";
     if (/network|fetch/i.test(m)) return "Couldn't reach the server. Check your connection and try again.";
-    return m;
+    return m.replace(/^[A-Z_]{4,}:\s*/, "");
   }
 
   function cleanUrl(v) {
@@ -271,6 +273,7 @@
     hideEditors();
     show("dashboard");
     if (Events()) Events().onDashboard();
+    if (Messages()) Messages().onDashboard();
     const mine = myListings();
     $("mine-list").replaceChildren(...mine.map((b) => listingRow(b, true)));
     show("mine-empty", !mine.length && !isAdmin);

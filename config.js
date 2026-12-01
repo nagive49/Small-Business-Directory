@@ -37,6 +37,17 @@ window.DIRECTORY_CONFIG = {
     foundingOffer: "Founding sponsors: the first two sponsors get $50/month, locked in for a full year.",
   },
 
+  // Coordinator plan prices (shown in the business account). Paste payment
+  // links from Square, PayPal or Stripe; after someone pays, add their event
+  // credit or subscription in the admin "Coordinators" panel.
+  coordinatorPricing: {
+    perEvent: "$10",          // each of a coordinator's first events
+    firstEvents: 2,           // how many events can be bought one at a time
+    monthly: "$25/month",     // after that: unlimited events
+    perEventPaymentUrl: "",
+    monthlyPaymentUrl: "",
+  },
+
   // Food permit info for events, shown on permits.html and on each event.
   // Rules change, so pages always tell vendors to confirm with the county.
   healthDepartments: [
