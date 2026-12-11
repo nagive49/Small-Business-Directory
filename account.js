@@ -85,11 +85,22 @@
     }
 
     bindEvents();
+    // A sign-in link that didn't work comes back with an error in the address
+    const params = new URLSearchParams(location.hash.slice(1) + "&" + location.search.slice(1));
+    const linkError = params.get("error_description") || params.get("error");
     const { data } = await db.auth.getSession();
     user = data.session ? data.session.user : null;
     // Clean sign-in tokens out of the address bar
     if (location.hash.includes("access_token") || location.search.includes("code=")) {
       history.replaceState(null, "", location.pathname);
+    }
+
+    if (linkError && !user) {
+      history.replaceState(null, "", location.pathname);
+      const expired = /expired|invalid|otp/i.test(linkError + " " + (params.get("error_code") || ""));
+      notify(expired
+        ? "That sign-in link has expired or was already used. Enter your email below to get a new one, and tap the link in the newest email (or type its code)."
+        : "That sign-in link didn't work (" + linkError + "). Enter your email below to get a new one.", "error");
     }
 
     // Re-draw when someone signs in (e.g. by code) or out
