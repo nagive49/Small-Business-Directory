@@ -49,7 +49,7 @@ window.DIRECTORY_CONFIG = {
     // Event advertising: promoted events show first and on the home page
     eventPromo: "$5",
     eventPromoLength: "1 month",
-    eventPromoPaymentUrl: "https://buy.stripe.com/test_3cI7sKeEe5lPfl21JB0kE01",
+    eventPromoPaymentUrl: "https://buy.stripe.com/5kQeVcfEx9Gs2pg3JYeUU01",
   },
 
   // Food permit info for events, shown on permits.html and on each event.
