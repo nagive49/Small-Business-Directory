@@ -296,6 +296,8 @@
 
   // ---------- Coordinator page & plan ----------
   const pricing = () => config.coordinatorPricing || {};
+  // Stripe test-mode links can't take real money; label them so nobody is misled
+  const isTestLink = (url) => /buy\.stripe\.com\/test_/i.test(url || "");
   const subActive = (c) => !!(c && c.subscription_until && new Date(c.subscription_until) > new Date());
   const freeLeft = () => Math.max(0, freeEvents - ((myCoord && myCoord.events_created) || 0));
   const canCreateEvent = () => C().isAdmin || !charging || (myCoord && (freeLeft() > 0 || subActive(myCoord) || myCoord.event_credits > 0));
@@ -349,6 +351,7 @@
     o.append(C_.el("strong", {}, price), C_.el("span", { className: "muted" }, desc));
     const row = C_.el("div", { className: "form-actions" });
     if (url) row.append(C_.el("a", { className: "btn btn-sm btn-primary", href: url, target: "_blank", rel: "noopener" }, "Pay"));
+    if (isTestLink(url)) o.append(C_.el("span", { className: "test-note" }, "Test mode: no real charge. Use card 4242 4242 4242 4242."));
     row.append(button(url ? "I've paid" : "Request", "btn-outline", async () => {
       const { error } = await C_.db.from("inquiries").insert({
         name: myCoord.name, business: myCoord.name, contact: me(), interest: "coordinator",
@@ -610,6 +613,7 @@
     box.append(C_.el("p", {}, `Get more vendors and shoppers: for ${pr.eventPromo || "$5"}, your event shows first on the Events page with a ⭐ badge and in “Featured events” at the top of the directory for ${pr.eventPromoLength || "1 month"}.`));
     const row = C_.el("div", { className: "form-actions" });
     if (pr.eventPromoPaymentUrl) row.append(C_.el("a", { className: "btn btn-sm btn-primary", href: pr.eventPromoPaymentUrl, target: "_blank", rel: "noopener" }, "Pay " + (pr.eventPromo || "")));
+    if (isTestLink(pr.eventPromoPaymentUrl)) box.append(C_.el("span", { className: "test-note" }, "Test mode: no real charge. Use card 4242 4242 4242 4242."));
     row.append(button(pr.eventPromoPaymentUrl ? "I've paid" : "Request promotion", pr.eventPromoPaymentUrl ? "btn-outline" : "btn-primary", async () => {
       const name = (myCoord && myCoord.name) || managing.title;
       const { error } = await C_.db.from("inquiries").insert({

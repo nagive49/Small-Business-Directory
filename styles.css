@@ -453,3 +453,5 @@ a.event-link:hover { border-color: var(--accent); }
 #email-settings .inline-check input { margin-top: 4px; }
 .email-admin { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
 .area-line { display: inline-block; margin: 0 0 10px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.16); font-size: 0.9rem; font-weight: 600; }
+.test-note { display: inline-block; margin-top: 6px; font-size: 0.78rem; font-weight: 600; color: #7a5a00; background: #fff3cd; padding: 3px 8px; border-radius: 6px; }
+@media (prefers-color-scheme: dark) { .test-note { background: #3a3117; color: #f0d58a; } }
