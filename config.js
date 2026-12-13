@@ -45,11 +45,11 @@ window.DIRECTORY_CONFIG = {
   coordinatorPricing: {
     freeEvents: 2,
     monthly: "$10/month",
-    monthlyPaymentUrl: "https://buy.stripe.com/test_5kQ3cu2Vw9C58WEfAr0kE00",
+    monthlyPaymentUrl: "https://buy.stripe.com/5kQeVcfEx9Gs2pg3JYeUU01",
     // Event advertising: promoted events show first and on the home page
     eventPromo: "$5",
     eventPromoLength: "1 month",
-    eventPromoPaymentUrl: "https://buy.stripe.com/5kQeVcfEx9Gs2pg3JYeUU01",
+    eventPromoPaymentUrl: "https://buy.stripe.com/8x26oG9g92e02pg2FUeUU00",
   },
 
   // Food permit info for events, shown on permits.html and on each event.
