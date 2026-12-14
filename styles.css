@@ -455,3 +455,137 @@ a.event-link:hover { border-color: var(--accent); }
 .area-line { display: inline-block; margin: 0 0 10px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.16); font-size: 0.9rem; font-weight: 600; }
 .test-note { display: inline-block; margin-top: 6px; font-size: 0.78rem; font-weight: 600; color: #7a5a00; background: #fff3cd; padding: 3px 8px; border-radius: 6px; }
 @media (prefers-color-scheme: dark) { .test-note { background: #3a3117; color: #f0d58a; } }
+
+/* =================================================================
+   Pizzazz ✨: brand font, warm accents, livelier header and cards
+   ================================================================= */
+:root {
+  --pop: #ff6b5a;        /* coral */
+  --sun: #ffc845;        /* sunny yellow */
+  --heading: "Fredoka", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow-md: 0 10px 24px -8px rgba(16, 24, 40, 0.22);
+  --header-grad:
+    radial-gradient(circle at 92% -20%, rgba(255, 107, 90, 0.65), transparent 48%),
+    radial-gradient(circle at -5% 120%, rgba(255, 200, 69, 0.45), transparent 42%),
+    linear-gradient(135deg, #1b4485 0%, #2d6cdf 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pop: #ff8a7a;
+    --sun: #ffd36b;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 12px 28px -10px rgba(0, 0, 0, 0.7);
+    --header-grad:
+      radial-gradient(circle at 92% -20%, rgba(255, 107, 90, 0.4), transparent 48%),
+      radial-gradient(circle at -5% 120%, rgba(255, 200, 69, 0.22), transparent 42%),
+      linear-gradient(135deg, #10284f 0%, #1c4a96 100%);
+  }
+}
+
+h1, h2, h3, .card-name, .event-title, .plan-price, .stat-value, .date-day, .coord-profile h1 {
+  font-family: var(--heading);
+  letter-spacing: 0.005em;
+}
+h1, h2 { font-weight: 600; }
+
+/* Header: warm gradient with a soft dotted texture */
+.site-header {
+  position: relative;
+  overflow: hidden;
+  background: var(--header-grad);
+  isolation: isolate;
+}
+.site-header::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1.2px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 100%);
+  z-index: -1;
+}
+.site-header .btn-primary { background: var(--sun); color: #2b2100; box-shadow: 0 6px 16px -6px rgba(255, 200, 69, 0.8); }
+.site-header .btn-primary:hover { filter: brightness(1.05); }
+.btn-ghost { backdrop-filter: blur(4px); background: rgba(255, 255, 255, 0.08); }
+
+/* Home page hero */
+.hero { padding: 44px 0 40px; }
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.brand-mark { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45); flex: none; }
+.hero .brand h1 { margin: 0; font-size: clamp(2.3rem, 7vw, 3.4rem); font-weight: 700; line-height: 1.05; }
+.hero .tagline { font-size: clamp(1rem, 2.6vw, 1.2rem); max-width: 620px; }
+.hero-search {
+  display: flex; align-items: center; gap: 10px;
+  max-width: 640px; margin: 4px 0 20px;
+  padding: 6px 8px 6px 18px;
+  background: #fff; border-radius: 999px;
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.45);
+}
+.hero-search-icon { font-size: 1.1rem; }
+.hero-search input {
+  border: 0; background: transparent; padding: 12px 6px; font-size: 1.05rem; color: #1f2328;
+}
+.hero-search input:focus { outline: none; }
+.hero-search:focus-within { box-shadow: 0 0 0 4px rgba(255, 200, 69, 0.75), 0 14px 30px -12px rgba(0, 0, 0, 0.45); }
+@media (prefers-color-scheme: dark) {
+  .hero-search { background: #1e2328; }
+  .hero-search input { color: #e8eaed; }
+}
+
+/* "12 local businesses · 3 upcoming events · 5 towns" */
+.stats-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
+.stat-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+  color: var(--text); text-decoration: none; font-size: 0.92rem;
+}
+.stat-chip strong { font-family: var(--heading); font-size: 1.05rem; color: var(--accent); }
+a.stat-chip:hover { border-color: var(--accent); }
+
+/* Category chips */
+.chip { transition: transform 0.15s ease, border-color 0.15s ease; }
+.chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+.chip[aria-pressed="true"] { box-shadow: 0 6px 14px -6px rgba(31, 78, 140, 0.6); }
+
+/* Cards: soft shadow, gentle lift, fade in */
+.card, .event-card { box-shadow: var(--shadow-sm); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.card:hover, .event-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.card, .event-card, .featured-event { animation: fade-up 0.45s ease both; }
+.grid .card:nth-child(2), .event-list .event-card:nth-child(2) { animation-delay: 0.05s; }
+.grid .card:nth-child(3), .event-list .event-card:nth-child(3) { animation-delay: 0.1s; }
+.grid .card:nth-child(n+4), .event-list .event-card:nth-child(n+4) { animation-delay: 0.15s; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.card-name { font-size: 1.2rem; font-weight: 600; }
+.badge { font-weight: 600; }
+
+/* "Own a local business?" call-out */
+.add-section {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 200, 69, 0.35), transparent 50%),
+    radial-gradient(circle at 0% 100%, rgba(255, 107, 90, 0.25), transparent 50%),
+    var(--accent-soft);
+  border: 1px solid var(--border);
+}
+.add-emoji { display: block; font-size: 2.2rem; margin-bottom: 4px; }
+.add-section h2 { font-size: 1.6rem; }
+.add-section .btn-primary { background: var(--pop); color: #fff; box-shadow: 0 8px 18px -8px rgba(255, 107, 90, 0.8); }
+
+/* Panels and featured items */
+.panel { box-shadow: var(--shadow-sm); }
+.featured-event { box-shadow: var(--shadow-sm); transition: transform 0.18s ease; }
+.featured-event:hover { transform: translateY(-2px); }
+
+/* Footer */
+.site-footer { background: var(--surface); }
+.site-footer::before {
+  content: ""; display: block; height: 4px; margin-top: -16px; margin-bottom: 14px;
+  background: linear-gradient(90deg, var(--accent), var(--pop), var(--sun));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .event-card, .featured-event, .chip { animation: none !important; transition: none !important; }
+  .card:hover, .event-card:hover, .featured-event:hover, .chip:hover { transform: none; }
+}

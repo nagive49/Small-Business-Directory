@@ -141,13 +141,22 @@
     return a;
   }
 
+  // A little personality for each category (unknown ones get a sparkle)
+  const CATEGORY_EMOJI = {
+    "Food & Drink": "🍋", "Beauty & Wellness": "💅", "Home & Garden": "🌿", "Repair & Auto": "🔧",
+    "Farm & Produce": "🥕", "Pets": "🐾", "Events & Photography": "📸", "Crafts & Handmade": "🧶",
+    "Services": "🛠️", "Other": "✨",
+  };
+  const withEmoji = (c) => (CATEGORY_EMOJI[c] || "✨") + " " + c;
+
   // ---------- Rendering ----------
   function populateFilters() {
-    for (const c of uniqueSorted("category")) els.category.append(el("option", { value: c }, c));
+    for (const c of uniqueSorted("category")) els.category.append(el("option", { value: c }, withEmoji(c)));
     for (const t of uniqueSorted("town")) els.town.append(el("option", { value: t }, t));
 
     for (const c of uniqueSorted("category")) {
-      const chip = el("button", { type: "button", className: "chip" }, c);
+      const chip = el("button", { type: "button", className: "chip" }, withEmoji(c));
+      chip.dataset.category = c;
       chip.setAttribute("aria-pressed", "false");
       chip.addEventListener("click", () => {
         els.category.value = els.category.value === c ? "" : c;
@@ -187,7 +196,7 @@
     } else avatar.remove();
 
     const badge = card.querySelector(".card-category");
-    if (b.category) badge.textContent = b.category; else badge.remove();
+    if (b.category) badge.textContent = withEmoji(b.category); else badge.remove();
 
     const town = card.querySelector(".card-town");
     if (b.town) town.textContent = b.town; else town.remove();
@@ -260,7 +269,7 @@
     els.empty.hidden = list.length > 0;
 
     for (const chip of els.chips.children) {
-      chip.setAttribute("aria-pressed", String(chip.textContent === category));
+      chip.setAttribute("aria-pressed", String(chip.dataset.category === category));
     }
     saveToUrl(els.search.value, category, town);
   }
@@ -392,6 +401,29 @@
     if (stats.firstToday("sponsor:" + sp.id)) stats.record("sponsor_view", null, sp.id);
   }
 
+  // ---------- "12 local businesses · 3 upcoming events · 5 towns" ----------
+  async function showStatsStrip(db) {
+    let eventCount = 0;
+    if (db) {
+      const { data } = await db.from("upcoming_events").select("id");
+      eventCount = (data || []).length;
+    }
+    const towns = uniqueSorted("town").length;
+    const items = [
+      ["🏪", businesses.length, "local business", "local businesses", "#results"],
+      ["📅", eventCount, "upcoming event", "upcoming events", "events.html"],
+      ["📍", towns, "town", "towns", null],
+    ].filter(([, n]) => n > 0);
+    if (!items.length) return;
+    $("stats-strip").replaceChildren(...items.map(([icon, n, one, many, href]) => {
+      const item = el(href ? "a" : "span", { className: "stat-chip" });
+      if (href) item.href = href;
+      item.append(el("span", { className: "stat-icon" }, icon), el("strong", {}, String(n)), " " + (n === 1 ? one : many));
+      return item;
+    }));
+    $("stats-strip").hidden = false;
+  }
+
   // ---------- Featured (paid) events strip ----------
   async function showFeaturedEvents(db) {
     if (!db) return;
@@ -476,6 +508,7 @@
     stats.record("visit");
     showSponsor(stats.db).catch((err) => console.warn("Sponsor banner:", err));
     showFeaturedEvents(stats.db).catch((err) => console.warn("Featured events:", err));
+    showStatsStrip(stats.db).catch((err) => console.warn("Stats strip:", err));
     // Send any waiting counts before the visitor leaves or switches apps
     document.addEventListener("visibilitychange", () => { if (document.hidden) stats.flush(); });
     window.addEventListener("pagehide", () => stats.flush());

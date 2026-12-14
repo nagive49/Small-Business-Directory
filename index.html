@@ -4,15 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local Finds</title>
-  <meta name="description" content="A directory of local small businesses, including the ones you can only find on Facebook.">
+  <meta name="description" content="Find the small businesses and markets your neighbors already love, even the ones that aren't on Google.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Local Finds">
+  <meta property="og:title" content="Local Finds: small businesses & markets near you">
+  <meta property="og:description" content="Find the small businesses and markets your neighbors already love, even the ones that aren't on Google.">
+  <meta property="og:url" content="https://localfinds.shop/">
+  <meta property="og:image" content="https://localfinds.shop/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#1f4e8c">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="site-header hero">
     <div class="wrap">
-      <h1 id="site-name">Local Finds</h1>
+      <div class="brand">
+        <img class="brand-mark" src="favicon.svg" alt="" width="48" height="48">
+        <h1 id="site-name">Local Finds</h1>
+      </div>
       <p id="area-line" class="area-line" hidden></p>
       <p id="tagline" class="tagline"></p>
+      <label class="hero-search">
+        <span class="visually-hidden">Search businesses</span>
+        <span class="hero-search-icon" aria-hidden="true">🔍</span>
+        <input id="search" type="search" placeholder="Try “cupcakes”, “lawn care”, “nails”…" autocomplete="off">
+      </label>
       <div class="header-actions">
         <a id="add-business" class="btn btn-primary" href="#add">+ Add your business</a>
         <a id="business-login" class="btn btn-ghost" href="account.html" hidden>Business login</a>
@@ -42,11 +64,9 @@
       <div id="featured-events-list" class="featured-events-list"></div>
     </section>
 
-    <section class="filters" aria-label="Search and filter">
-      <label class="search">
-        <span class="visually-hidden">Search businesses</span>
-        <input id="search" type="search" placeholder="Search by name, service, or keyword…" autocomplete="off">
-      </label>
+    <div id="stats-strip" class="stats-strip" hidden></div>
+
+    <section class="filters" aria-label="Filter">
       <div class="selects">
         <label>
           <span class="visually-hidden">Category</span>
@@ -69,6 +89,7 @@
     <p id="error" class="empty" hidden></p>
 
     <section id="add" class="add-section">
+      <span class="add-emoji" aria-hidden="true">🏪✨</span>
       <h2>Own a local business?</h2>
       <p>Get listed for free. All we need is your business name, what you do, your town, and your Facebook page link.</p>
       <a id="add-business-2" class="btn btn-primary" href="#">Request a listing</a>
