@@ -34,7 +34,7 @@ Until these steps are done, the website keeps using the backup list in `data/bus
 
 **Authentication → URL Configuration**:
 
-- **Site URL:** `https://nagive49.github.io/Small-Business-Directory/account.html`
+- **Site URL:** `https://localfinds.shop/account.html`
 - **Redirect URLs:** tap **Add URL** and add the same address.
 
 ## 4. Send sign-in emails from your Gmail

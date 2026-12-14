@@ -2,8 +2,8 @@
 
 Copy, paste and personalize. Replace anything in [brackets].
 
-Directory: https://nagive49.github.io/Small-Business-Directory/
-Advertise page: https://nagive49.github.io/Small-Business-Directory/advertise.html
+Directory: https://localfinds.shop/
+Advertise page: https://localfinds.shop/advertise.html
 
 ---
 
@@ -19,7 +19,7 @@ Advertise page: https://nagive49.github.io/Small-Business-Directory/advertise.ht
 >
 > Your sponsorship also helps keep listings free for home-based and Facebook-only businesses in our community.
 >
-> You can see the directory and the details here: https://nagive49.github.io/Small-Business-Directory/advertise.html
+> You can see the directory and the details here: https://localfinds.shop/advertise.html
 >
 > Would you be open to a quick chat this week?
 >

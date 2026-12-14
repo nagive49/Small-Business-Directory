@@ -16,7 +16,7 @@ import nodemailer from "npm:nodemailer@6.9.16";
 
 const env = (k, fallback = "") => (Deno.env.get(k) || fallback).trim();
 
-const SITE_URL = env("SITE_URL", "https://nagive49.github.io/Small-Business-Directory/").replace(/\/?$/, "/");
+const SITE_URL = env("SITE_URL", "https://localfinds.shop/").replace(/\/?$/, "/");
 const FROM_NAME = env("FROM_NAME", "Local Finds");
 
 function escapeHtml(s) {
