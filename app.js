@@ -117,10 +117,12 @@
   }
 
   // Stable color per business, so placeholder banners differ from card to card
+  // Earthy tones to match the cozy look: clay, ochre, mustard, sage, moss, dusty blue, rose
+  const EARTHY_HUES = [16, 30, 42, 88, 120, 205, 345];
   function hueFor(name) {
     let h = 0;
-    for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return h;
+    for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997;
+    return EARTHY_HUES[h % EARTHY_HUES.length];
   }
 
   function el(tag, props = {}, text) {

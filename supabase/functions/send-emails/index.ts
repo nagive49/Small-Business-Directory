@@ -26,19 +26,19 @@ function escapeHtml(s) {
 // Plain text → simple, readable HTML with clickable links
 export function toHtml(text, subject) {
   const body = escapeHtml(text)
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1f4e8c">$1</a>')
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#2b2a28">$1</a>')
     .replace(/\n/g, "<br>");
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;color:#1f2328">
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f7f7eb;font-family:Arial,Helvetica,sans-serif;color:#1f2328">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
-  <div style="background:#1f4e8c;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;font-weight:bold;font-size:16px">${escapeHtml(FROM_NAME)}</div>
-  <div style="background:#fff;border:1px solid #dde3eb;border-top:0;border-radius:0 0 12px 12px;padding:20px">
+  <div style="background:#2b2a28;color:#f7f7eb;padding:16px 20px;border-radius:12px 12px 0 0;font-family:Georgia,serif;font-size:20px;letter-spacing:0.02em">${escapeHtml(FROM_NAME)}</div>
+  <div style="background:#fffef7;border:1px solid #dcd6c4;border-top:0;border-radius:0 0 12px 12px;padding:20px">
     <h1 style="font-size:18px;margin:0 0 12px">${escapeHtml(subject)}</h1>
     <div style="font-size:15px;line-height:1.5">${body}</div>
-    <p style="margin:24px 0 0"><a href="${SITE_URL}account.html" style="display:inline-block;background:#1f4e8c;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold">Open your account</a></p>
+    <p style="margin:24px 0 0"><a href="${SITE_URL}account.html" style="display:inline-block;background:#2b2a28;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold;color:#f7f7eb">Open your account</a></p>
   </div>
-  <p style="font-size:12px;color:#5d6470;text-align:center;margin:16px 0 0">
+  <p style="font-size:12px;color:#6d695f;text-align:center;margin:16px 0 0">
     You're getting this because you have an account on ${escapeHtml(FROM_NAME)}.<br>
-    <a href="${SITE_URL}account.html#email-settings" style="color:#5d6470">Change your email settings</a>
+    <a href="${SITE_URL}account.html#email-settings" style="color:#6d695f">Change your email settings</a>
   </p>
 </div></body></html>`;
 }

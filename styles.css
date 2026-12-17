@@ -589,3 +589,187 @@ a.stat-chip:hover { border-color: var(--accent); }
   .card, .event-card, .featured-event, .chip { animation: none !important; transition: none !important; }
   .card:hover, .event-card:hover, .featured-event:hover, .chip:hover { transform: none; }
 }
+
+/* =================================================================
+   Cozy & local 🛍️: matches the Local Finds logo
+   Cream paper, charcoal ink, classic serif headings, spaced capitals,
+   thin double lines and dots.
+   ================================================================= */
+:root {
+  --bg: #f7f7eb;            /* the logo's cream */
+  --surface: #fffef7;
+  --text: #2b2a28;          /* charcoal ink */
+  --muted: #6d695f;
+  --border: #dcd6c4;
+  --line: #2b2a28;
+  --accent: #2b2a28;
+  --accent-text: #f7f7eb;
+  --accent-soft: #efeadb;
+  --pop: #b8654a;           /* warm terracotta */
+  --sun: #d9a441;           /* mustard */
+  --sage: #7d8c6a;
+  --header-bg: #f7f7eb;
+  --header-text: #2b2a28;
+  --heading: "Gloock", Georgia, "Times New Roman", serif;
+  --label: "Quicksand", "Nunito", system-ui, sans-serif;
+  --shadow-sm: 0 1px 0 rgba(43, 42, 40, 0.06);
+  --shadow-md: 4px 4px 0 rgba(43, 42, 40, 0.9);
+  --header-grad: none;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1e1b;
+    --surface: #282723;
+    --text: #f1eee2;
+    --muted: #b5b0a3;
+    --border: #44413a;
+    --line: #f1eee2;
+    --accent: #f1eee2;
+    --accent-text: #1f1e1b;
+    --accent-soft: #33312b;
+    --pop: #d88a6f;
+    --sun: #e3b55e;
+    --header-bg: #1f1e1b;
+    --header-text: #f1eee2;
+    --shadow-md: 4px 4px 0 rgba(241, 238, 226, 0.8);
+  }
+}
+
+body { font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1, h2, h3, .card-name, .event-title, .plan-price, .stat-value, .date-day, .coord-profile h1 {
+  font-family: var(--heading);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+a { color: var(--text); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* Spaced capitals, like "DISCOVER, CONNECT, SHOP LOCAL" */
+.area-line, .badge, .pill, .sponsor-label, .plan-tag, .stat-chip, .chip, .btn, .date-month,
+.featured-events-head h2, .section-title, .result-count {
+  font-family: var(--label);
+}
+.badge, .pill, .sponsor-label, .plan-tag, .date-month { text-transform: uppercase; letter-spacing: 0.12em; }
+
+/* Header: cream paper with a double rule, like the logo's circle */
+.site-header {
+  background: var(--header-bg);
+  color: var(--header-text);
+  border-bottom: 4px double var(--line);
+}
+.site-header::before {
+  background-image: radial-gradient(rgba(43, 42, 40, 0.07) 1px, transparent 1.3px);
+  background-size: 20px 20px;
+  mask-image: none; -webkit-mask-image: none;
+}
+@media (prefers-color-scheme: dark) {
+  .site-header::before { background-image: radial-gradient(rgba(241, 238, 226, 0.06) 1px, transparent 1.3px); }
+}
+.site-header .btn-primary { background: var(--text); color: var(--bg); box-shadow: none; border: 1.5px solid var(--text); }
+.site-header .btn-primary:hover { filter: none; box-shadow: var(--shadow-md); transform: translate(-2px, -2px); }
+.btn-ghost { background: transparent; color: var(--header-text); border: 1.5px solid var(--line); backdrop-filter: none; }
+.btn-ghost:hover { background: var(--accent-soft); }
+.btn { transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; letter-spacing: 0.02em; }
+.back-link { color: var(--header-text); font-family: var(--label); font-weight: 600; letter-spacing: 0.04em; }
+.site-header-small h1 { font-size: clamp(2rem, 6vw, 2.8rem); }
+.tagline { opacity: 1; color: var(--muted); }
+
+/* Home hero: the logo badge, centered */
+.hero { padding: 26px 0 34px; text-align: center; }
+.hero .brand { justify-content: center; margin: 0 0 6px; }
+.brand-logo { width: clamp(170px, 40vw, 230px); height: auto; display: block; }
+@media (prefers-color-scheme: dark) {
+  .brand-logo { filter: invert(0.94); }
+}
+.area-line {
+  background: transparent; border: 1.5px solid var(--line); color: var(--text);
+  text-transform: uppercase; letter-spacing: 0.18em; font-size: 0.78rem; font-weight: 700;
+  padding: 6px 16px; margin: 6px 0 12px;
+}
+.hero .tagline { margin: 0 auto 20px; font-size: clamp(1.02rem, 2.6vw, 1.18rem); max-width: 560px; }
+.hero-search {
+  margin: 0 auto 18px; background: var(--surface);
+  border: 1.5px solid var(--line); box-shadow: var(--shadow-md);
+}
+.hero-search input { color: var(--text); }
+.hero-search:focus-within { box-shadow: 0 0 0 3px var(--sun), var(--shadow-md); }
+.hero .header-actions { justify-content: center; }
+@media (prefers-color-scheme: dark) { .hero-search { background: var(--surface); } }
+
+/* Stats, chips, filters */
+.stats-strip { justify-content: center; }
+.stat-chip { background: transparent; border: 1.5px dashed var(--border); box-shadow: none; }
+.stat-chip strong { color: var(--pop); font-family: var(--heading); font-weight: 400; font-size: 1.2rem; }
+.chip { background: var(--surface); border: 1.5px solid var(--border); font-weight: 600; }
+.chip:hover { border-color: var(--line); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); box-shadow: none; }
+input, select, textarea { border-width: 1.5px; }
+
+/* Cards: thin ink outline, playful offset shadow on hover */
+.card, .event-card, .panel {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: none;
+}
+.card:hover, .event-card:hover { border-color: var(--line); box-shadow: var(--shadow-md); transform: translate(-2px, -2px); }
+.card-cover, .event-cover, .photo-cover {
+  background:
+    radial-gradient(rgba(43, 42, 40, 0.12) 1.1px, transparent 1.4px) 0 0 / 14px 14px,
+    hsl(var(--hue, 40) 32% 84%);
+  border-bottom: 1.5px solid var(--border);
+}
+.card-avatar { background: hsl(var(--hue, 40) 22% 38%); border-color: var(--surface); }
+.badge { background: var(--accent-soft); color: var(--text); font-size: 0.68rem; padding: 4px 9px; }
+.card-links .btn-outline, .btn-outline { border: 1.5px solid var(--line); background: transparent; color: var(--text); }
+.btn-primary { background: var(--text); color: var(--bg); }
+.btn-fb { background: #1877f2; color: #fff; }
+.card-updated { font-family: var(--label); }
+@media (prefers-color-scheme: dark) {
+  .card-cover, .event-cover, .photo-cover {
+    background: radial-gradient(rgba(241, 238, 226, 0.08) 1.1px, transparent 1.4px) 0 0 / 14px 14px, hsl(var(--hue, 40) 18% 26%);
+  }
+}
+
+/* Featured items in mustard */
+.card-featured, .event-featured, .featured-event { border: 2px solid var(--sun); box-shadow: none; }
+.featured-badge { background: var(--sun); color: #2b2100; font-family: var(--label); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; }
+.fe-date, .date-badge, .date-avatar { background: var(--surface); border: 1.5px solid var(--line); }
+.date-month { color: var(--pop); }
+
+/* "Own a local business?" call-out */
+.add-section {
+  background: var(--accent-soft);
+  border: 4px double var(--line);
+}
+.add-section .btn-primary { background: var(--pop); color: #fff; box-shadow: none; border: 0; }
+.add-section .btn-primary:hover { box-shadow: var(--shadow-md); transform: translate(-2px, -2px); }
+
+/* Sponsor, notices, pills */
+.sponsor-body { border: 1.5px solid var(--border); }
+.notice-ok { background: var(--accent-soft); border: 1.5px solid var(--border); }
+.food-permit { background: var(--accent-soft); }
+
+/* Coordinator page */
+.coord-cover {
+  background-color: hsl(36 30% 84%);
+  background-image: radial-gradient(rgba(43, 42, 40, 0.12) 1.1px, transparent 1.4px);
+  background-size: 14px 14px;
+  border-bottom: 4px double var(--line);
+}
+.coord-logo { border: 4px solid var(--surface); outline: 1.5px solid var(--line); background: var(--accent-soft); color: var(--text); }
+
+/* Footer: the logo's double rule with dots */
+.site-footer { background: transparent; border-top: 0; }
+.site-footer::before {
+  height: 7px; margin-top: -16px; margin-bottom: 16px;
+  background:
+    radial-gradient(circle, var(--line) 3px, transparent 3.5px) left center / 14px 7px no-repeat,
+    radial-gradient(circle, var(--line) 3px, transparent 3.5px) right center / 14px 7px no-repeat,
+    linear-gradient(var(--line), var(--line)) center 1px / calc(100% - 30px) 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) center 5px / calc(100% - 30px) 1px no-repeat;
+}
+.site-footer a { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .card:hover, .event-card:hover { transform: none !important; }
+}
