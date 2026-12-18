@@ -114,6 +114,13 @@ Paste them into `supabaseUrl` and `supabaseAnonKey` in `config.js`, or send them
 - **Food permits:** food vendors upload a photo or PDF of their permit from **Your vendor applications**. Files are private: only that vendor, that event's coordinator and admins can open them. The **Food permits** box on the Manage screen shows how many accepted food vendors are covered.
 - **Email alerts:** once set up (see **[SETUP-EMAIL.md](SETUP-EMAIL.md)**), people get emails about new messages, applications, decisions, invitations and approvals, and you get emails about anything waiting for review.
 
+## Party requests
+
+- **Hosts** (anyone planning a birthday, shower, graduation and so on) go to **Plan a party** (`party.html`), fill in one form, pick vendors and send. Sign-in is only needed at the moment they send, and their form is kept. It's free, limited to 15 vendors per request and 5 requests a day to prevent spam.
+- **Vendors** only receive requests if they tick **"Available for private parties & events"** on their listing. They get an email and a message from the host, and can tap **Interested** or **Decline**, or reply with prices.
+- **Hosts** see each vendor's answer under **Your party requests**, message them, tap **Mark booked**, or cancel the whole request (vendors are emailed).
+- Requests are private: they never appear on the Events page, and nobody's email address is shown.
+
 ## Updating the database
 
 When new features need database changes, `supabase/setup.sql` is updated. Run the **whole file** again in the SQL Editor. It's safe to re-run, and it keeps your listings, photos and admins.

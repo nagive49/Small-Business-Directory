@@ -38,6 +38,8 @@ create table if not exists public.businesses (
 
 -- Paid "Featured" placement: shows first with a badge until this date.
 alter table public.businesses add column if not exists featured_until timestamptz;
+-- Owner opts in to receiving private party / event requests
+alter table public.businesses add column if not exists party_vendor boolean not null default false;
 
 create index if not exists businesses_owner_email_idx on public.businesses (lower(owner_email));
 create index if not exists businesses_status_idx on public.businesses (status);
@@ -136,7 +138,8 @@ drop view if exists public.directory;
 create view public.directory as
   select id, name, category, description, town, address, phone, email,
          facebook, instagram, website, hours, prices, logo_url, cover_url, updated_at,
-         coalesce(featured_until > now(), false) as featured
+         coalesce(featured_until > now(), false) as featured,
+         party_vendor
   from public.businesses
   where status = 'approved';
 
@@ -1440,6 +1443,231 @@ do $$ begin
     grant execute on function public.mark_email_result(bigint, text) to service_role;
   end if;
 end $$;
+
+-- ---------- Party requests ----------
+-- Anyone signed in can plan a private party (birthday, shower, ...), pick
+-- vendors who accept party bookings, and send one request to all of them.
+-- Each vendor gets the request in a private conversation with the host,
+-- plus an email. Requests are never public. Everything goes through the
+-- functions below.
+
+create table if not exists public.party_requests (
+  id          uuid primary key default gen_random_uuid(),
+  host_email  text not null,
+  host_name   text not null check (length(trim(host_name)) between 1 and 80),
+  occasion    text not null check (length(trim(occasion)) between 1 and 60),
+  event_date  date not null,
+  event_time  text check (event_time is null or length(event_time) <= 60),
+  town        text not null check (length(trim(town)) between 1 and 80),
+  guests      int check (guests is null or guests between 1 and 5000),
+  budget      text check (budget is null or length(budget) <= 80),
+  details     text check (details is null or length(details) <= 2000),
+  status      text not null default 'open' check (status in ('open', 'closed', 'cancelled')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists party_requests_host_idx on public.party_requests (host_email);
+
+create table if not exists public.party_request_vendors (
+  id              uuid primary key default gen_random_uuid(),
+  request_id      uuid not null references public.party_requests (id) on delete cascade,
+  business_id     uuid not null references public.businesses (id) on delete cascade,
+  status          text not null default 'sent' check (status in ('sent', 'interested', 'declined', 'booked')),
+  conversation_id uuid references public.conversations (id) on delete set null,
+  updated_at      timestamptz not null default now(),
+  unique (request_id, business_id)
+);
+
+alter table public.party_requests enable row level security;
+alter table public.party_request_vendors enable row level security;
+revoke all on public.party_requests, public.party_request_vendors from anon, authenticated;
+
+-- Party hosts without a business or coordinator page show by the name
+-- they gave on their request.
+create or replace function public.display_name_for(p_email text)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select c.name from public.coordinators c
+      where lower(c.owner_email) = lower(p_email) and c.status = 'active'),
+    (select b.name from public.businesses b
+      where lower(b.owner_email) = lower(p_email)
+      order by (b.status = 'approved') desc, b.created_at limit 1),
+    (select r.host_name from public.party_requests r
+      where r.host_email = lower(p_email) order by r.created_at desc limit 1),
+    case when exists (select 1 from public.admins a where lower(a.email) = lower(p_email))
+         then 'Directory team' else 'Member' end)
+$$;
+
+create or replace function public.send_party_request(p_request jsonb, p_businesses uuid[])
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  me      text := public.current_email();
+  req     public.party_requests;
+  b       public.businesses;
+  conv    uuid;
+  summary text;
+  n       int := 0;
+begin
+  if me = '' then raise exception 'Please sign in.'; end if;
+  if p_businesses is null or array_length(p_businesses, 1) is null then
+    raise exception 'Pick at least one vendor.';
+  end if;
+  if array_length(p_businesses, 1) > 15 then
+    raise exception 'You can send a request to up to 15 vendors at a time.';
+  end if;
+  if (select count(*) from public.party_requests
+       where host_email = me and created_at > now() - interval '1 day') >= 5 then
+    raise exception 'You''ve sent a lot of requests today. Please try again tomorrow.';
+  end if;
+  if (p_request ->> 'event_date')::date < public.local_today() then
+    raise exception 'The party date is in the past.';
+  end if;
+
+  insert into public.party_requests (host_email, host_name, occasion, event_date, event_time, town, guests, budget, details)
+  values (me,
+          trim(p_request ->> 'host_name'),
+          trim(p_request ->> 'occasion'),
+          (p_request ->> 'event_date')::date,
+          nullif(trim(p_request ->> 'event_time'), ''),
+          trim(p_request ->> 'town'),
+          nullif(p_request ->> 'guests', '')::int,
+          nullif(trim(p_request ->> 'budget'), ''),
+          nullif(trim(p_request ->> 'details'), ''))
+  returning * into req;
+
+  summary := '🎉 Party request: ' || req.occasion || E'\n' ||
+             '📅 ' || to_char(req.event_date, 'Dy, Mon FMDD, YYYY') || coalesce(' · ' || req.event_time, '') || E'\n' ||
+             '📍 ' || req.town ||
+             coalesce(E'\n👥 About ' || req.guests || ' guests', '') ||
+             coalesce(E'\n💵 Budget: ' || req.budget, '') ||
+             coalesce(E'\n\n' || req.details, '') ||
+             E'\n\nAre you available? Reply here, or tap Interested / Decline in your account.';
+
+  for b in select * from public.businesses
+            where id = any(p_businesses) and status = 'approved' and party_vendor
+              and owner_email is not null and lower(owner_email) <> me loop
+    conv := public.direct_chat_with(b.owner_email, b.name);
+    insert into public.party_request_vendors (request_id, business_id, conversation_id)
+      values (req.id, b.id, conv) on conflict do nothing;
+    insert into public.messages (conversation_id, sender_email, sender_name, body)
+      values (conv, me, req.host_name, summary);
+    update public.conversations set last_at = now() where id = conv;
+    update public.conversation_members set last_read_at = now() where conversation_id = conv and email = me;
+    -- One clear email instead of the generic "new message" one
+    delete from public.email_outbox
+     where conversation_id = conv and to_email = lower(b.owner_email) and status = 'pending';
+    perform public.queue_email(b.owner_email, 'update',
+      'New party request for ' || b.name || ': ' || req.occasion,
+      req.host_name || ' would like to book ' || b.name || '.' || E'\n\n' || summary ||
+      E'\n\nRespond here: {{site}}account.html');
+    n := n + 1;
+  end loop;
+
+  if n = 0 then
+    raise exception 'None of those vendors are taking party requests right now.';
+  end if;
+  return req.id;
+end;
+$$;
+
+-- The host's requests, one row per vendor
+drop function if exists public.my_party_requests();
+create function public.my_party_requests()
+returns table (request_id uuid, occasion text, event_date date, event_time text, town text,
+               guests int, budget text, details text, request_status text, created_at timestamptz,
+               row_id uuid, business_id uuid, business_name text, category text, logo_url text,
+               vendor_status text, conversation_id uuid)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.occasion, r.event_date, r.event_time, r.town, r.guests, r.budget, r.details,
+         r.status, r.created_at, v.id, b.id, b.name, b.category, b.logo_url, v.status, v.conversation_id
+  from public.party_requests r
+  join public.party_request_vendors v on v.request_id = r.id
+  join public.businesses b on b.id = v.business_id
+  where r.host_email = public.current_email()
+  order by r.event_date, r.created_at, b.name
+$$;
+
+-- Requests sent to the vendor's businesses
+drop function if exists public.party_requests_for_me();
+create function public.party_requests_for_me()
+returns table (row_id uuid, business_name text, vendor_status text, conversation_id uuid,
+               host_name text, occasion text, event_date date, event_time text, town text,
+               guests int, budget text, details text, request_status text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select v.id, b.name, v.status, v.conversation_id, r.host_name, r.occasion, r.event_date,
+         r.event_time, r.town, r.guests, r.budget, r.details, r.status, r.created_at
+  from public.party_request_vendors v
+  join public.party_requests r on r.id = v.request_id
+  join public.businesses b on b.id = v.business_id
+  where lower(b.owner_email) = public.current_email()
+  order by r.event_date, r.created_at
+$$;
+
+-- Vendor: interested / declined.  Host: booked.  Each side gets an email.
+create or replace function public.set_party_vendor_status(p_row uuid, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v public.party_request_vendors;
+  r public.party_requests;
+  b public.businesses;
+  me text := public.current_email();
+begin
+  select * into v from public.party_request_vendors where id = p_row;
+  if not found then raise exception 'Request not found.'; end if;
+  select * into r from public.party_requests where id = v.request_id;
+  select * into b from public.businesses where id = v.business_id;
+
+  if lower(b.owner_email) = me and p_status in ('interested', 'declined') then
+    update public.party_request_vendors set status = p_status, updated_at = now() where id = p_row;
+    perform public.queue_email(r.host_email, 'update',
+      b.name || case p_status when 'interested' then ' is interested in your ' else ' can''t make your ' end || r.occasion,
+      case p_status
+        when 'interested' then b.name || ' is interested in your ' || r.occasion || ' on ' || to_char(r.event_date, 'Mon FMDD') || '. Message them to work out the details.'
+        else b.name || ' isn''t available for your ' || r.occasion || ' on ' || to_char(r.event_date, 'Mon FMDD') || '.' end ||
+      E'\n\n{{site}}account.html');
+  elsif r.host_email = me and p_status in ('booked', 'interested') and v.status <> 'declined' then
+    update public.party_request_vendors set status = p_status, updated_at = now() where id = p_row;
+    if p_status = 'booked' then
+      perform public.queue_email(b.owner_email, 'update',
+        '🎉 You''re booked: ' || r.occasion || ' on ' || to_char(r.event_date, 'Mon FMDD'),
+        r.host_name || ' booked ' || b.name || ' for their ' || r.occasion || ' on ' ||
+        to_char(r.event_date, 'Dy, Mon FMDD, YYYY') || ' in ' || r.town || '.' || E'\n\n{{site}}account.html');
+    end if;
+  else
+    raise exception 'You can''t change this request.';
+  end if;
+end;
+$$;
+
+create or replace function public.cancel_party_request(p_request uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  r public.party_requests;
+  b record;
+begin
+  select * into r from public.party_requests where id = p_request and host_email = public.current_email();
+  if not found then raise exception 'Request not found.'; end if;
+  update public.party_requests set status = 'cancelled' where id = r.id;
+  for b in select bz.owner_email, bz.name from public.party_request_vendors v
+             join public.businesses bz on bz.id = v.business_id
+            where v.request_id = r.id and v.status <> 'declined' loop
+    perform public.queue_email(b.owner_email, 'update',
+      'Party request cancelled: ' || r.occasion || ' on ' || to_char(r.event_date, 'Mon FMDD'),
+      r.host_name || ' cancelled their ' || r.occasion || ' request for ' || to_char(r.event_date, 'Mon FMDD') || '. No action needed.');
+  end loop;
+end;
+$$;
+
+revoke execute on function public.send_party_request(jsonb, uuid[]) from public, anon;
+revoke execute on function public.my_party_requests() from public, anon;
+revoke execute on function public.party_requests_for_me() from public, anon;
+revoke execute on function public.set_party_vendor_status(uuid, text) from public, anon;
+revoke execute on function public.cancel_party_request(uuid) from public, anon;
+grant execute on function public.send_party_request(jsonb, uuid[]) to authenticated;
+grant execute on function public.my_party_requests() to authenticated;
+grant execute on function public.party_requests_for_me() to authenticated;
+grant execute on function public.set_party_vendor_status(uuid, text) to authenticated;
+grant execute on function public.cancel_party_request(uuid) to authenticated;
+revoke execute on function public.display_name_for(text) from public, anon, authenticated;
 
 -- ---------- Photo storage ----------
 -- Public bucket; each signed-in user may only upload into their own folder.

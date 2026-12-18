@@ -285,6 +285,7 @@
     show("dashboard");
     if (Events()) Events().onDashboard();
     if (Messages()) Messages().onDashboard();
+    if (window.AccountParty) window.AccountParty.onDashboard();
     const mine = myListings();
     $("mine-list").replaceChildren(...mine.map((b) => listingRow(b, true)));
     show("mine-empty", !mine.length && !isAdmin);
@@ -336,6 +337,7 @@
     f.reset();
     fillCategories(b && b.category);
     for (const k of FIELDS) f.elements[k].value = (b && b[k]) || "";
+    f.elements.party_vendor.checked = !!(b && b.party_vendor);
     f.elements.status.value = (b && b.status) || "approved";
     f.elements.owner_email.value = (b && b.owner_email) || "";
     f.elements.featured_until.value = b && isFeatured(b) ? toDateInput(new Date(b.featured_until)) : "";
@@ -441,6 +443,7 @@
 
     const row = {};
     for (const k of FIELDS) row[k] = f.elements[k].value.trim();
+    row.party_vendor = f.elements.party_vendor.checked;
     for (const k of ["facebook", "instagram", "website"]) row[k] = cleanUrl(row[k]);
 
     const missing = [["name", "business name"], ["category", "category"], ["description", "description"], ["town", "town"]]

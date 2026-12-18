@@ -240,6 +240,12 @@
     if (fb) links.append(linkButton(fb, "Facebook", "btn-fb", "facebook"));
     if (ig) links.append(linkButton(ig, "Instagram", "btn-outline", "instagram"));
     if (web) links.append(linkButton(web, "Website", "btn-outline", "website"));
+    if (b.party_vendor && b.id) {
+      links.append(el("a", { className: "btn btn-outline", href: "party.html?vendor=" + encodeURIComponent(b.id) }, "🎉 Request for a party"));
+      const town = card.querySelector(".card-town");
+      const tag = el("span", { className: "party-badge" }, "🎉 Books parties");
+      if (town) town.append(" ", tag); else card.querySelector(".card-body").prepend(tag);
+    }
     if (!links.children.length) links.remove();
 
     if (b.updated_at) {
@@ -470,7 +476,7 @@
       town: clean(r.town), address: clean(r.address), phone: clean(r.phone), email: clean(r.email),
       facebook: clean(r.facebook), instagram: clean(r.instagram), website: clean(r.website),
       hours: clean(r.hours), prices: clean(r.prices), logo: clean(r.logo_url), cover: clean(r.cover_url),
-      updated_at: r.updated_at, id: r.id, featured: r.featured === true,
+      updated_at: r.updated_at, id: r.id, featured: r.featured === true, party_vendor: r.party_vendor === true,
     })).filter((b) => b.name);
   }
 

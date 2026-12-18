@@ -73,6 +73,18 @@
         <div id="convo-list" class="biz-list"></div>
       </div>
 
+      <div id="party-vendor-section" class="panel" hidden>
+        <h2>🎉 Party requests for you</h2>
+        <p class="muted">People planning parties asked if you're available. Tap <strong>Interested</strong> or <strong>Decline</strong>, or message them with questions and prices.</p>
+        <div id="party-vendor-list" class="biz-list"></div>
+      </div>
+
+      <div id="party-host-section" class="panel" hidden>
+        <h2>🎈 Your party requests</h2>
+        <div id="party-host-list" class="party-host-list"></div>
+        <a class="btn btn-sm btn-outline" href="party.html">+ Plan another party</a>
+      </div>
+
       <div id="invites-section" class="panel" hidden>
         <h2>You're invited! 🎉</h2>
         <p class="muted">These event coordinators would like you to be a vendor.</p>
@@ -543,6 +555,9 @@
         <label>Website
           <input name="website" type="url" inputmode="url" placeholder="https://…">
         </label>
+        <label class="inline-check party-check"><input type="checkbox" name="party_vendor">
+          <span>🎉 <strong>Available for private parties &amp; events.</strong> People planning birthdays, showers and other parties can send you booking requests.</span>
+        </label>
 
         <fieldset id="admin-fields" class="admin-fields" hidden>
           <legend>Admin only</legend>
@@ -577,6 +592,7 @@
   <script src="config.js"></script>
   <script src="supabase-client.js"></script>
   <script src="account-messages.js"></script>
+  <script src="account-party.js"></script>
   <script src="account-events.js"></script>
   <script src="account.js"></script>
 </body>

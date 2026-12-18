@@ -103,6 +103,7 @@
     let intent = null;
     if (p.get("apply")) intent = { type: "apply", id: p.get("apply") };
     else if (p.get("message-host")) intent = { type: "message-host", id: p.get("message-host") };
+    else if (p.has("plan-party")) intent = { type: "plan-party" };
     else if (p.has("new-event")) intent = { type: "new-event" };
     if (!intent) return;
     try { localStorage.setItem("directory_intent", JSON.stringify({ ...intent, at: Date.now() })); } catch { /* ignore */ }
@@ -964,6 +965,7 @@
       box.textContent = i ? (i.type === "apply"
         ? "Sign in to apply as a vendor. New here? Use the same steps, and you'll create your free business listing first."
         : i.type === "message-host" ? "Sign in to message this coordinator. No password needed."
+        : i.type === "plan-party" ? "Sign in to send your party request. No password needed, and your party details are saved."
         : "Sign in to list your event. No password needed.") : "";
       box.hidden = !i;
     },
@@ -973,6 +975,8 @@
       if (!i) return false;
       if (i.type === "apply" && i.id) { await openApply(i.id); return true; }
       if (i.type === "new-event") { await loadAll(); await startNewEvent(); return true; }
+      // Signed in to send a party request: back to the filled-in party form
+      if (i.type === "plan-party") { location.href = "party.html"; return true; }
       if (i.type === "message-host" && i.id && window.AccountMessages) {
         const { data: host } = await C().db.from("public_coordinators").select("name").eq("id", i.id).maybeSingle();
         const r = await window.AccountMessages.startWithCoordinator(i.id, (host && host.name) || "Coordinator");
@@ -982,11 +986,13 @@
     },
 
     async hasEvents() {
-      const [m, c] = await Promise.all([
+      const [m, c, p] = await Promise.all([
         C().db.from("markets").select("id").limit(1),
         C().db.from("coordinators").select("id").limit(1),
+        C().db.rpc("my_party_requests"),
       ]);
-      return !!((m.data && m.data.length) || (c.data && c.data.length));
+      // Event coordinators and party hosts don't need a business listing
+      return !!((m.data && m.data.length) || (c.data && c.data.length) || (p.data && p.data.length));
     },
 
     async resumeApply() {

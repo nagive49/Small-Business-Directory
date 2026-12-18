@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan a Party · Local Finds</title>
+  <meta name="description" content="Planning a birthday, shower or party? Pick local vendors and send them all one request, no more messaging each one on Facebook.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Local Finds">
+  <meta property="og:title" content="Plan a party with local vendors · Local Finds">
+  <meta property="og:description" content="Pick local bakers, decorators, photographers and more, and send them all one request.">
+  <meta property="og:url" content="https://localfinds.shop/party.html">
+  <meta property="og:image" content="https://localfinds.shop/og-image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header site-header-small">
+    <div class="wrap">
+      <a class="back-link" href="./">← Back to the directory</a>
+      <h1>Plan a party 🎉</h1>
+      <p class="tagline">Birthdays, showers, graduations and more. Pick local vendors and send them <strong>one request</strong>, with no more messaging each one on Facebook.</p>
+    </div>
+  </header>
+
+  <main class="wrap party-page">
+    <ol class="party-steps">
+      <li><span>1</span> Tell us about your party</li>
+      <li><span>2</span> Pick the vendors you'd like</li>
+      <li><span>3</span> Send once, and get replies in your messages</li>
+    </ol>
+
+    <div id="party-done" class="panel party-done" hidden>
+      <span class="add-emoji" aria-hidden="true">🎈</span>
+      <h2>Your request is on its way!</h2>
+      <p id="party-done-text"></p>
+      <p class="muted">Vendors reply in your Local Finds messages, and we'll email you when they do. You can see every response, message vendors and mark who you booked in your account.</p>
+      <div class="form-actions">
+        <a class="btn btn-primary" href="account.html">Go to my party requests</a>
+        <button id="party-again" type="button" class="btn btn-outline">Plan another party</button>
+      </div>
+    </div>
+
+    <form id="party-form" novalidate>
+      <section class="panel">
+        <h2>1. About your party</h2>
+        <div class="stack">
+          <div class="two-col">
+            <label>Your first name * <span class="muted">(vendors see this)</span>
+              <input name="host_name" required maxlength="80" autocomplete="given-name">
+            </label>
+            <label>What's the occasion? *
+              <input name="occasion" required maxlength="60" list="occasions" placeholder="e.g. Emma's 6th birthday">
+              <datalist id="occasions">
+                <option value="Birthday party"><option value="Kids' birthday party"><option value="Baby shower">
+                <option value="Bridal shower"><option value="Graduation party"><option value="Gender reveal">
+                <option value="Wedding"><option value="Anniversary"><option value="Holiday party"><option value="Family reunion">
+              </datalist>
+            </label>
+          </div>
+          <div class="two-col">
+            <label>Date *
+              <input name="event_date" type="date" required>
+            </label>
+            <label>Time
+              <input name="event_time" maxlength="60" placeholder="e.g. 2–5pm">
+            </label>
+          </div>
+          <div class="two-col">
+            <label>Town *
+              <input name="town" required maxlength="80" placeholder="e.g. Goshen">
+            </label>
+            <label>About how many guests?
+              <input name="guests" type="number" min="1" max="5000" inputmode="numeric">
+            </label>
+          </div>
+          <label>Budget <span class="muted">(optional)</span>
+            <input name="budget" maxlength="80" placeholder="e.g. $200–300 for treats">
+          </label>
+          <label>Details for vendors
+            <textarea name="details" rows="3" maxlength="2000" placeholder="Theme, colors, what you're hoping for, the address if you'd like delivery…"></textarea>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. Pick your vendors</h2>
+        <p class="muted">These local businesses take private party bookings. Pick as many as you like (up to 15).</p>
+        <div class="filters">
+          <label class="search"><span class="visually-hidden">Search vendors</span>
+            <input id="vendor-q" type="search" placeholder="Search: cake, balloons, photos…" autocomplete="off">
+          </label>
+        </div>
+        <div id="party-cats" class="chips"></div>
+        <div id="party-vendors" class="party-vendors"></div>
+        <p id="party-empty" class="empty" hidden>No party vendors yet. Check back soon. Own a business? <a href="account.html">Turn on party requests in your listing.</a></p>
+      </section>
+
+      <div class="party-bar" id="party-bar">
+        <span id="party-count">No vendors picked yet</span>
+        <p id="party-error" class="error-text" role="alert" hidden></p>
+        <button id="party-send" class="btn btn-primary" type="submit">Send request</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="footer-links">
+        <a href="./">Business directory</a>
+        <a href="events.html">Events &amp; markets</a>
+        <a href="advertise.html">Advertise with us</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="party.js"></script>
+</body>
+</html>
