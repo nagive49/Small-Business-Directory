@@ -1697,3 +1697,7 @@ select 'approved', 'The Mad Batter', 'Food & Drink',
        'Fresh, whimsical lemonades with edible glitter, boba, and candy.',
        'New Paris', 'https://www.facebook.com/profile.php?id=61561729977770'
 where not exists (select 1 from public.businesses where name = 'The Mad Batter');
+
+-- ---------- Finish ----------
+-- Tell the website API to pick up new tables and columns right away.
+notify pgrst, 'reload schema';
