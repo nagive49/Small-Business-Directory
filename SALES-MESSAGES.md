@@ -11,7 +11,7 @@ Advertise page: https://localfinds.shop/advertise.html
 
 > Hi [Name],
 >
-> I'm [your name], owner of The Mad Batter in New Paris. I started **Local Finds**, a free website that helps people in Elkhart County find local small businesses and markets, especially the ones that are only on Facebook and don't show up on Google.
+> I'm [your name], owner of The Mad Batter in New Paris. I started **Local Finds**, a free website that helps people around the Michiana area find local small businesses and markets, especially the ones that are only on Facebook and don't show up on Google.
 >
 > I'm looking for a local business to be our **Directory Sponsor**. Your logo, name and a short message would appear near the top of the directory, where every visitor sees it, with a link to your website or Facebook page. Each month I'll send you a report of how many people saw your banner and how many tapped through to you.
 >
@@ -26,7 +26,7 @@ Advertise page: https://localfinds.shop/advertise.html
 > Thanks so much,
 > [your name]
 
-**In person, the short version:** "I run a free directory of Elkhart County small businesses, especially the Facebook-only ones. I'm looking for a local sponsor to have their logo at the top of the site, seen by every visitor, with a monthly report of how many people saw it and clicked. It's $75 a month, but our first two sponsors get $50 a month locked in for a year. Can I leave you the link?"
+**In person, the short version:** "I run a free directory of Michiana small businesses, especially the Facebook-only ones. I'm looking for a local sponsor to have their logo at the top of the site, seen by every visitor, with a monthly report of how many people saw it and clicked. It's $75 a month, but our first two sponsors get $50 a month locked in for a year. Can I leave you the link?"
 
 ---
 

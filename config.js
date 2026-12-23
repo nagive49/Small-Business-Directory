@@ -6,7 +6,7 @@ window.DIRECTORY_CONFIG = {
   siteName: "Local Finds",
 
   // The area you serve right now (shown as "Now serving …"); add more later
-  areaName: "Elkhart County",
+  areaName: "the Michiana area",
 
   // Short line under the title
   tagline: "Find the small businesses and markets your neighbors already love — even the ones that aren't on Google.",

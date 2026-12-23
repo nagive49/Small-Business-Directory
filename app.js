@@ -21,7 +21,8 @@
   // ---------- Setup from config ----------
   function applyConfig() {
     const name = config.siteName || "Local Finds";
-    const title = config.areaName && !name.includes(config.areaName) ? `${name} · ${config.areaName}` : name;
+    const area = (config.areaName || "").replace(/^the\s+/i, "");
+    const title = area && !name.includes(area) ? `${name} · ${area}` : name;
     $("site-name").textContent = name;
     document.title = title;
     $("tagline").textContent = config.tagline || "";
